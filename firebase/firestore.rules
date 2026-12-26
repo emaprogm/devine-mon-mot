@@ -1,0 +1,123 @@
+rules_version = '2';
+// Règles de sécurité de Devine mon mot.
+// Règle par défaut : chaque compte ne voit et ne modifie que ses propres données.
+// Exceptions : une partie en duel est lue et écrite par ses deux joueurs ;
+// un compte administrateur (document admins/{uid}, créé à la main dans la console)
+// peut lire les chiffres d'usage, jamais les fiches privées.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function str(v, max) { return v is string && v.size() <= max; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ---------- Compte : fiche publique pour l'administrateur ----------
+    match /users/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'lastSeen', 'platform', 'version', 'stats'])
+        && str(request.resource.data.get('name', ''), 20)
+        && str(request.resource.data.get('platform', ''), 20)
+        && str(request.resource.data.get('version', ''), 20)
+        && request.resource.data.get('stats', {}) is map;
+      allow delete: if false;
+
+      // Fiches privées (profil, réglages, parties) : le propriétaire seulement.
+      match /fiches/{id} {
+        allow read: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['id', 'kind', 'format', 'createdAt', 'updatedAt', 'deleted', 'data'])
+          && request.resource.data.id == id
+          && request.resource.data.kind in ['profil', 'reglages', 'partie']
+          && request.resource.data.format is int
+          && request.resource.data.createdAt is int
+          && request.resource.data.updatedAt is int
+          && request.resource.data.deleted is bool
+          && request.resource.data.data is map
+          // Une fiche plus ancienne ne remplace jamais une plus récente.
+          && (resource == null || request.resource.data.updatedAt >= resource.data.updatedAt);
+        allow delete: if false;
+      }
+    }
+
+    match /admins/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow write: if false;
+    }
+
+    // ---------- Signalements de problèmes (lus par l'administrateur) ----------
+    match /erreurs/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'message', 'version', 'platform', 'at'])
+        && request.resource.data.uid == me()
+        && str(request.resource.data.message, 500)
+        && str(request.resource.data.version, 20)
+        && str(request.resource.data.platform, 20);
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // ---------- Duel ----------
+    function side(g) { return g.host.uid == me() ? 'host' : (g.guest != null && g.guest.uid == me() ? 'guest' : ''); }
+    function isPlayer(g) { return signedIn() && me() in g.members; }
+
+    match /games/{code} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && code.matches('^[A-Z]{4}$')
+        && request.resource.data.code == code
+        && request.resource.data.host.uid == me()
+        && str(request.resource.data.host.name, 20)
+        && request.resource.data.guest == null
+        && request.resource.data.members == [me()]
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.round == 0
+        && request.resource.data.n is int && request.resource.data.n >= 4 && request.resource.data.n <= 10;
+      allow update: if signedIn() && (
+        // Rejoindre : une seule fois, seulement en attente, sans toucher au reste.
+        (resource.data.status == 'waiting' && resource.data.guest == null && resource.data.host.uid != me()
+          && request.resource.data.guest.uid == me()
+          && str(request.resource.data.guest.name, 20)
+          && request.resource.data.members == [resource.data.host.uid, me()]
+          && request.resource.data.status == 'choosing'
+          && changed().hasOnly(['guest', 'members', 'status', 'updatedAt']))
+        ||
+        // Joueurs : jamais le code, la longueur, les membres, ni la part de l'autre.
+        (isPlayer(resource.data) && resource.data.guest != null
+          && !changed().hasAny(['code', 'n', 'members', 'createdAt'])
+          && !(side(resource.data) == 'host' && changed().hasAny(['guest']))
+          && !(side(resource.data) == 'guest' && changed().hasAny(['host']))
+          && request.resource.data.status in ['choosing', 'playing', 'finished'])
+        ||
+        // Le créateur peut annuler une partie que personne n'a rejointe.
+        (resource.data.status == 'waiting' && resource.data.host.uid == me()
+          && request.resource.data.status == 'finished' && changed().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if false;
+
+      match /coups/{id} {
+        function game() { return get(/databases/$(database)/documents/games/$(code)).data; }
+        allow read: if isPlayer(game());
+        // Jouer : seulement à son tour, pendant la partie, sans résultat.
+        allow create: if isPlayer(game())
+          && game().status == 'playing'
+          && request.resource.data.by == side(game())
+          && game().turn == side(game())
+          && request.resource.data.round == game().round
+          && request.resource.data.kind in ['letter', 'word']
+          && request.resource.data.value is string && request.resource.data.value.matches('^[A-Z]{1,10}$')
+          && request.resource.data.result == null;
+        // Répondre : seulement le propriétaire du mot, une seule fois.
+        allow update: if isPlayer(game())
+          && resource.data.by != side(game())
+          && resource.data.result == null
+          && request.resource.data.result is map
+          && changed().hasOnly(['result']);
+        allow delete: if false;
+      }
+    }
+  }
+}

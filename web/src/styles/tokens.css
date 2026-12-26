@@ -1,0 +1,433 @@
+/* Fichier produit par scripts/tokens.py à partir des variables Figma. Ne pas modifier à la main. */
+
+:root, [data-style="papier"][data-theme="light"] {
+  /* Papier clair */
+  color-scheme: light;
+  --couleur-bg: #faf7f2;
+  --couleur-surface: #ffffff;
+  --couleur-surfaceMuted: #f4efe8;
+  --couleur-tile: #ffffff;
+  --couleur-tileText: #1f2430;
+  --couleur-ink: #1f2430;
+  --couleur-muted: #5f6670;
+  --couleur-border: #e0d9cf;
+  --couleur-accent: #c2410c;
+  --couleur-onAccent: #ffffff;
+  --couleur-accentText: #c2410c;
+  --couleur-ok: #237a35;
+  --couleur-okSurface: #e5f2e7;
+  --couleur-onOk: #1b5e29;
+  --couleur-err: #b42323;
+  --couleur-missedText: #8a1c1c;
+  --couleur-underline: #c2410c;
+  --couleur-underlineEmpty: #868e96;
+  --couleur-shadow: #1f24301f;
+  --rayon-case: 3px;
+  --rayon-touche: 3px;
+  --rayon-panneau: 4px;
+  --trait-epaisseur: 1px;
+  --ombre-y: 3px;
+  --ombre-flou: 8px;
+  --police-titre: 'Poppins', system-ui, sans-serif;
+  --police-titre-style: 700;
+  --police-accent: 'Caveat', cursive;
+  --police-accent-style: 700;
+  --police-texte: 'Poppins', system-ui, sans-serif;
+  --taille-accent: 30px;
+  --relief-creux-sombre: #00000000;
+  --relief-sombre-x: 0px;
+  --relief-sombre-y: 0px;
+  --relief-sombre-flou: 0px;
+  --relief-reflet: #ffffff00;
+  --relief-reflet-x: 0px;
+  --relief-reflet-y: 0px;
+  --relief-reflet-flou: 0px;
+  --relief-enfonce: #00000000;
+  --relief-enfonce-x: 0px;
+  --relief-enfonce-y: 0px;
+  --relief-enfonce-flou: 0px;
+  --deco-bois: 0;
+  --fx-relief: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow),
+    inset var(--relief-sombre-x) var(--relief-sombre-y) var(--relief-sombre-flou) var(--relief-creux-sombre),
+    inset var(--relief-reflet-x) var(--relief-reflet-y) var(--relief-reflet-flou) var(--relief-reflet);
+  --fx-creux: inset var(--relief-enfonce-x) var(--relief-enfonce-y) var(--relief-enfonce-flou) var(--relief-enfonce);
+  --fx-ombre: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow);
+}
+
+[data-style="papier"][data-theme="dark"] {
+  /* Papier sombre */
+  color-scheme: dark;
+  --couleur-bg: #1c1b1a;
+  --couleur-surface: #2a2826;
+  --couleur-surfaceMuted: #33302d;
+  --couleur-tile: #2a2826;
+  --couleur-tileText: #eeeeee;
+  --couleur-ink: #eeeeee;
+  --couleur-muted: #b8b2aa;
+  --couleur-border: #3d3a36;
+  --couleur-accent: #ff922b;
+  --couleur-onAccent: #1c1b1a;
+  --couleur-accentText: #ff922b;
+  --couleur-ok: #4cc26a;
+  --couleur-okSurface: #1f3a26;
+  --couleur-onOk: #8fe0a4;
+  --couleur-err: #ff6b6b;
+  --couleur-missedText: #ff8a8a;
+  --couleur-underline: #ff922b;
+  --couleur-underlineEmpty: #6b6660;
+  --couleur-shadow: #00000066;
+  --rayon-case: 3px;
+  --rayon-touche: 3px;
+  --rayon-panneau: 4px;
+  --trait-epaisseur: 1px;
+  --ombre-y: 3px;
+  --ombre-flou: 8px;
+  --police-titre: 'Poppins', system-ui, sans-serif;
+  --police-titre-style: 700;
+  --police-accent: 'Caveat', cursive;
+  --police-accent-style: 700;
+  --police-texte: 'Poppins', system-ui, sans-serif;
+  --taille-accent: 30px;
+  --relief-creux-sombre: #00000000;
+  --relief-sombre-x: 0px;
+  --relief-sombre-y: 0px;
+  --relief-sombre-flou: 0px;
+  --relief-reflet: #ffffff00;
+  --relief-reflet-x: 0px;
+  --relief-reflet-y: 0px;
+  --relief-reflet-flou: 0px;
+  --relief-enfonce: #00000000;
+  --relief-enfonce-x: 0px;
+  --relief-enfonce-y: 0px;
+  --relief-enfonce-flou: 0px;
+  --deco-bois: 0;
+  --fx-relief: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow),
+    inset var(--relief-sombre-x) var(--relief-sombre-y) var(--relief-sombre-flou) var(--relief-creux-sombre),
+    inset var(--relief-reflet-x) var(--relief-reflet-y) var(--relief-reflet-flou) var(--relief-reflet);
+  --fx-creux: inset var(--relief-enfonce-x) var(--relief-enfonce-y) var(--relief-enfonce-flou) var(--relief-enfonce);
+  --fx-ombre: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow);
+}
+
+[data-style="bois"][data-theme="light"] {
+  /* Bois clair */
+  color-scheme: light;
+  --couleur-bg: #f1e8d8;
+  --couleur-surface: #fbf6ec;
+  --couleur-surfaceMuted: #e6d9c3;
+  --couleur-tile: #d2a46e;
+  --couleur-tileText: #1f2430;
+  --couleur-ink: #1f2430;
+  --couleur-muted: #5a4e40;
+  --couleur-border: #1f2430;
+  --couleur-accent: #b3360b;
+  --couleur-onAccent: #fbf6ec;
+  --couleur-accentText: #9e2f08;
+  --couleur-ok: #1e6b30;
+  --couleur-okSurface: #2c7a3f;
+  --couleur-onOk: #fbf6ec;
+  --couleur-err: #a02020;
+  --couleur-missedText: #5e4f3d;
+  --couleur-underline: #b3360b;
+  --couleur-underlineEmpty: #9c8b74;
+  --couleur-shadow: #6b4a2a;
+  --rayon-case: 3px;
+  --rayon-touche: 3px;
+  --rayon-panneau: 2px;
+  --trait-epaisseur: 2px;
+  --ombre-y: 3px;
+  --ombre-flou: 0px;
+  --police-titre: 'Alfa Slab One', Georgia, serif;
+  --police-titre-style: 400;
+  --police-accent: 'Alfa Slab One', Georgia, serif;
+  --police-accent-style: 400;
+  --police-texte: 'Poppins', system-ui, sans-serif;
+  --taille-accent: 22px;
+  --relief-creux-sombre: #3c230a59;
+  --relief-sombre-x: 0px;
+  --relief-sombre-y: -4px;
+  --relief-sombre-flou: 0px;
+  --relief-reflet: #ffffff59;
+  --relief-reflet-x: 0px;
+  --relief-reflet-y: 2px;
+  --relief-reflet-flou: 0px;
+  --relief-enfonce: #3c230a59;
+  --relief-enfonce-x: 0px;
+  --relief-enfonce-y: 2px;
+  --relief-enfonce-flou: 5px;
+  --deco-bois: 1;
+  --fx-relief: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow),
+    inset var(--relief-sombre-x) var(--relief-sombre-y) var(--relief-sombre-flou) var(--relief-creux-sombre),
+    inset var(--relief-reflet-x) var(--relief-reflet-y) var(--relief-reflet-flou) var(--relief-reflet);
+  --fx-creux: inset var(--relief-enfonce-x) var(--relief-enfonce-y) var(--relief-enfonce-flou) var(--relief-enfonce);
+  --fx-ombre: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow);
+}
+
+[data-style="bois"][data-theme="dark"] {
+  /* Bois sombre */
+  color-scheme: dark;
+  --couleur-bg: #1e1a16;
+  --couleur-surface: #2b251f;
+  --couleur-surfaceMuted: #2a231c;
+  --couleur-tile: #8a6440;
+  --couleur-tileText: #f5ecdd;
+  --couleur-ink: #f1e8d8;
+  --couleur-muted: #cbbba3;
+  --couleur-border: #cbbba3;
+  --couleur-accent: #ff8a50;
+  --couleur-onAccent: #1e1a16;
+  --couleur-accentText: #ff9a66;
+  --couleur-ok: #5cc77a;
+  --couleur-okSurface: #2e6b3e;
+  --couleur-onOk: #f5ecdd;
+  --couleur-err: #ff7a7a;
+  --couleur-missedText: #e3a99a;
+  --couleur-underline: #ff8a50;
+  --couleur-underlineEmpty: #6e5c48;
+  --couleur-shadow: #0a0705;
+  --rayon-case: 3px;
+  --rayon-touche: 3px;
+  --rayon-panneau: 2px;
+  --trait-epaisseur: 2px;
+  --ombre-y: 3px;
+  --ombre-flou: 0px;
+  --police-titre: 'Alfa Slab One', Georgia, serif;
+  --police-titre-style: 400;
+  --police-accent: 'Alfa Slab One', Georgia, serif;
+  --police-accent-style: 400;
+  --police-texte: 'Poppins', system-ui, sans-serif;
+  --taille-accent: 22px;
+  --relief-creux-sombre: #00000080;
+  --relief-sombre-x: 0px;
+  --relief-sombre-y: -4px;
+  --relief-sombre-flou: 0px;
+  --relief-reflet: #ffffff26;
+  --relief-reflet-x: 0px;
+  --relief-reflet-y: 2px;
+  --relief-reflet-flou: 0px;
+  --relief-enfonce: #000000a0;
+  --relief-enfonce-x: 0px;
+  --relief-enfonce-y: 2px;
+  --relief-enfonce-flou: 5px;
+  --deco-bois: 1;
+  --fx-relief: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow),
+    inset var(--relief-sombre-x) var(--relief-sombre-y) var(--relief-sombre-flou) var(--relief-creux-sombre),
+    inset var(--relief-reflet-x) var(--relief-reflet-y) var(--relief-reflet-flou) var(--relief-reflet);
+  --fx-creux: inset var(--relief-enfonce-x) var(--relief-enfonce-y) var(--relief-enfonce-flou) var(--relief-enfonce);
+  --fx-ombre: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow);
+}
+
+[data-style="plat"][data-theme="light"] {
+  /* Plat clair */
+  color-scheme: light;
+  --couleur-bg: #faf7f2;
+  --couleur-surface: #ffffff;
+  --couleur-surfaceMuted: #f3eee6;
+  --couleur-tile: #ffffff;
+  --couleur-tileText: #1f2430;
+  --couleur-ink: #1f2430;
+  --couleur-muted: #5f6670;
+  --couleur-border: #e0d9cf;
+  --couleur-accent: #c2410c;
+  --couleur-onAccent: #ffffff;
+  --couleur-accentText: #c2410c;
+  --couleur-ok: #237a35;
+  --couleur-okSurface: #237a35;
+  --couleur-onOk: #ffffff;
+  --couleur-err: #b42323;
+  --couleur-missedText: #b42323;
+  --couleur-underline: #c2410c;
+  --couleur-underlineEmpty: #868e96;
+  --couleur-shadow: #00000000;
+  --rayon-case: 10px;
+  --rayon-touche: 10px;
+  --rayon-panneau: 14px;
+  --trait-epaisseur: 1px;
+  --ombre-y: 0px;
+  --ombre-flou: 0px;
+  --police-titre: 'Poppins', system-ui, sans-serif;
+  --police-titre-style: 700;
+  --police-accent: 'Poppins', system-ui, sans-serif;
+  --police-accent-style: 700;
+  --police-texte: 'Poppins', system-ui, sans-serif;
+  --taille-accent: 18px;
+  --relief-creux-sombre: #00000000;
+  --relief-sombre-x: 0px;
+  --relief-sombre-y: 0px;
+  --relief-sombre-flou: 0px;
+  --relief-reflet: #ffffff00;
+  --relief-reflet-x: 0px;
+  --relief-reflet-y: 0px;
+  --relief-reflet-flou: 0px;
+  --relief-enfonce: #00000000;
+  --relief-enfonce-x: 0px;
+  --relief-enfonce-y: 0px;
+  --relief-enfonce-flou: 0px;
+  --deco-bois: 0;
+  --fx-relief: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow),
+    inset var(--relief-sombre-x) var(--relief-sombre-y) var(--relief-sombre-flou) var(--relief-creux-sombre),
+    inset var(--relief-reflet-x) var(--relief-reflet-y) var(--relief-reflet-flou) var(--relief-reflet);
+  --fx-creux: inset var(--relief-enfonce-x) var(--relief-enfonce-y) var(--relief-enfonce-flou) var(--relief-enfonce);
+  --fx-ombre: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow);
+}
+
+[data-style="plat"][data-theme="dark"] {
+  /* Plat sombre */
+  color-scheme: dark;
+  --couleur-bg: #1c1b1a;
+  --couleur-surface: #2a2826;
+  --couleur-surfaceMuted: #33302d;
+  --couleur-tile: #2a2826;
+  --couleur-tileText: #eeeeee;
+  --couleur-ink: #eeeeee;
+  --couleur-muted: #b8b2aa;
+  --couleur-border: #3d3a36;
+  --couleur-accent: #ff922b;
+  --couleur-onAccent: #1c1b1a;
+  --couleur-accentText: #ff922b;
+  --couleur-ok: #4cc26a;
+  --couleur-okSurface: #4cc26a;
+  --couleur-onOk: #10240f;
+  --couleur-err: #ff6b6b;
+  --couleur-missedText: #ff6b6b;
+  --couleur-underline: #ff922b;
+  --couleur-underlineEmpty: #6b6660;
+  --couleur-shadow: #00000000;
+  --rayon-case: 10px;
+  --rayon-touche: 10px;
+  --rayon-panneau: 14px;
+  --trait-epaisseur: 1px;
+  --ombre-y: 0px;
+  --ombre-flou: 0px;
+  --police-titre: 'Poppins', system-ui, sans-serif;
+  --police-titre-style: 700;
+  --police-accent: 'Poppins', system-ui, sans-serif;
+  --police-accent-style: 700;
+  --police-texte: 'Poppins', system-ui, sans-serif;
+  --taille-accent: 18px;
+  --relief-creux-sombre: #00000000;
+  --relief-sombre-x: 0px;
+  --relief-sombre-y: 0px;
+  --relief-sombre-flou: 0px;
+  --relief-reflet: #ffffff00;
+  --relief-reflet-x: 0px;
+  --relief-reflet-y: 0px;
+  --relief-reflet-flou: 0px;
+  --relief-enfonce: #00000000;
+  --relief-enfonce-x: 0px;
+  --relief-enfonce-y: 0px;
+  --relief-enfonce-flou: 0px;
+  --deco-bois: 0;
+  --fx-relief: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow),
+    inset var(--relief-sombre-x) var(--relief-sombre-y) var(--relief-sombre-flou) var(--relief-creux-sombre),
+    inset var(--relief-reflet-x) var(--relief-reflet-y) var(--relief-reflet-flou) var(--relief-reflet);
+  --fx-creux: inset var(--relief-enfonce-x) var(--relief-enfonce-y) var(--relief-enfonce-flou) var(--relief-enfonce);
+  --fx-ombre: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow);
+}
+
+[data-style="pate"][data-theme="light"] {
+  /* Pâte clair */
+  color-scheme: light;
+  --couleur-bg: #f8ecdf;
+  --couleur-surface: #fff8f0;
+  --couleur-surfaceMuted: #ebd9c6;
+  --couleur-tile: #fff8f0;
+  --couleur-tileText: #2a2235;
+  --couleur-ink: #2a2235;
+  --couleur-muted: #5e5468;
+  --couleur-border: #f1dfcc;
+  --couleur-accent: #b8441a;
+  --couleur-onAccent: #ffffff;
+  --couleur-accentText: #a8380c;
+  --couleur-ok: #1e6b30;
+  --couleur-okSurface: #2f7d45;
+  --couleur-onOk: #ffffff;
+  --couleur-err: #a12a2a;
+  --couleur-missedText: #8e2a2a;
+  --couleur-underline: #d9541e;
+  --couleur-underlineEmpty: #9a8670;
+  --couleur-shadow: #96603a40;
+  --rayon-case: 16px;
+  --rayon-touche: 16px;
+  --rayon-panneau: 20px;
+  --trait-epaisseur: 0px;
+  --ombre-y: 6px;
+  --ombre-flou: 12px;
+  --police-titre: 'Fredoka', system-ui, sans-serif;
+  --police-titre-style: 600;
+  --police-accent: 'Fredoka', system-ui, sans-serif;
+  --police-accent-style: 600;
+  --police-texte: 'Fredoka', system-ui, sans-serif;
+  --taille-accent: 21px;
+  --relief-creux-sombre: #a06e4638;
+  --relief-sombre-x: -4px;
+  --relief-sombre-y: -5px;
+  --relief-sombre-flou: 8px;
+  --relief-reflet: #ffffffe6;
+  --relief-reflet-x: 4px;
+  --relief-reflet-y: 4px;
+  --relief-reflet-flou: 8px;
+  --relief-enfonce: #8c5a3259;
+  --relief-enfonce-x: 4px;
+  --relief-enfonce-y: 5px;
+  --relief-enfonce-flou: 9px;
+  --deco-bois: 0;
+  --fx-relief: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow),
+    inset var(--relief-sombre-x) var(--relief-sombre-y) var(--relief-sombre-flou) var(--relief-creux-sombre),
+    inset var(--relief-reflet-x) var(--relief-reflet-y) var(--relief-reflet-flou) var(--relief-reflet);
+  --fx-creux: inset var(--relief-enfonce-x) var(--relief-enfonce-y) var(--relief-enfonce-flou) var(--relief-enfonce);
+  --fx-ombre: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow);
+}
+
+[data-style="pate"][data-theme="dark"] {
+  /* Pâte sombre */
+  color-scheme: dark;
+  --couleur-bg: #241e2a;
+  --couleur-surface: #332b3a;
+  --couleur-surfaceMuted: #2a2330;
+  --couleur-tile: #3d3445;
+  --couleur-tileText: #f4ecf7;
+  --couleur-ink: #f4ecf7;
+  --couleur-muted: #c9bcd2;
+  --couleur-border: #3d3445;
+  --couleur-accent: #ff8f5c;
+  --couleur-onAccent: #241e2a;
+  --couleur-accentText: #ff9f70;
+  --couleur-ok: #6bd58a;
+  --couleur-okSurface: #3f9a5a;
+  --couleur-onOk: #0f1f14;
+  --couleur-err: #ff7b7b;
+  --couleur-missedText: #ff9c9c;
+  --couleur-underline: #ff8f5c;
+  --couleur-underlineEmpty: #5a4e63;
+  --couleur-shadow: #00000073;
+  --rayon-case: 16px;
+  --rayon-touche: 16px;
+  --rayon-panneau: 20px;
+  --trait-epaisseur: 0px;
+  --ombre-y: 6px;
+  --ombre-flou: 12px;
+  --police-titre: 'Fredoka', system-ui, sans-serif;
+  --police-titre-style: 600;
+  --police-accent: 'Fredoka', system-ui, sans-serif;
+  --police-accent-style: 600;
+  --police-texte: 'Fredoka', system-ui, sans-serif;
+  --taille-accent: 21px;
+  --relief-creux-sombre: #00000066;
+  --relief-sombre-x: -4px;
+  --relief-sombre-y: -5px;
+  --relief-sombre-flou: 8px;
+  --relief-reflet: #ffffff1f;
+  --relief-reflet-x: 4px;
+  --relief-reflet-y: 4px;
+  --relief-reflet-flou: 8px;
+  --relief-enfonce: #00000080;
+  --relief-enfonce-x: 4px;
+  --relief-enfonce-y: 5px;
+  --relief-enfonce-flou: 9px;
+  --deco-bois: 0;
+  --fx-relief: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow),
+    inset var(--relief-sombre-x) var(--relief-sombre-y) var(--relief-sombre-flou) var(--relief-creux-sombre),
+    inset var(--relief-reflet-x) var(--relief-reflet-y) var(--relief-reflet-flou) var(--relief-reflet);
+  --fx-creux: inset var(--relief-enfonce-x) var(--relief-enfonce-y) var(--relief-enfonce-flou) var(--relief-enfonce);
+  --fx-ombre: 0 var(--ombre-y) var(--ombre-flou) var(--couleur-shadow);
+}

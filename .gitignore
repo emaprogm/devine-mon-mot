@@ -1,0 +1,14 @@
+node_modules/
+web/dist/
+web/dist-emu/
+app/src-tauri/target/
+app/src-tauri/gen/
+# La clé de signature Android reste sur le PC (à sauvegarder à part) : jamais dans le dépôt.
+cles/
+*.jks
+*.keystore
+keystore.properties
+livraisons/
+*.log
+firebase-debug*.log
+firestore-debug*.log

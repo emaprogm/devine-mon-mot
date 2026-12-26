@@ -1,0 +1,190 @@
+/**
+ * Duel en ligne sans serveur de jeu : la partie vit dans un document Firestore.
+ * Chaque appli connaît seulement son propre mot et répond aux coups de l'autre.
+ * Au début, chacun publie l'empreinte (SHA-256) de son mot ; à la fin, chacun révèle
+ * son mot : l'autre appli vérifie l'empreinte et toutes les réponses données.
+ *
+ * Ce fichier est « pur » : il rejoue le document et la liste des coups pour en tirer
+ * les messages du protocole d'origine (ceux que l'écran sait déjà afficher) et les
+ * actions que cette appli doit écrire. Aucun accès réseau ici.
+ */
+import type { EndReason, HostMessage } from '@devine-mon-mot/shared';
+
+export type Role = 'host' | 'guest';
+export const other = (r: Role): Role => (r === 'host' ? 'guest' : 'host');
+
+export interface PlayerDoc {
+  uid: string;
+  name: string;
+  /** Empreinte du mot pour la manche `round`. */
+  commit: { round: number; hash: string } | null;
+  /** Mot révélé à la fin de la manche `round`. */
+  reveal: { round: number; word: string; salt: string } | null;
+  /** Numéro de la manche après laquelle ce joueur demande une revanche. */
+  rematch: number | null;
+  /** Change à chaque signe de vie (sert seulement à voir s'il bouge encore). */
+  lastSeen: number;
+}
+
+export interface GameDoc {
+  v: 1;
+  code: string;
+  n: number;
+  round: number;
+  status: 'waiting' | 'choosing' | 'playing' | 'finished';
+  host: PlayerDoc;
+  guest: PlayerDoc | null;
+  members: string[];
+  turn: Role | null;
+  premier: Role | null;
+  startedAt: number | null;
+  endedAt: number | null;
+  winner: Role | null;
+  reason: EndReason | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type CoupResult = { positions: number[] } | { correct: boolean };
+export interface Coup {
+  round: number;
+  idx: number;
+  by: Role;
+  kind: 'letter' | 'word';
+  value: string;
+  result: CoupResult | null;
+  at: number;
+}
+export const coupId = (round: number, idx: number) => `${round}-${String(idx).padStart(3, '0')}`;
+
+export interface MySecret { round: number; original: string; normalized: string; salt: string }
+
+export type Action =
+  | { t: 'start'; premier: Role }
+  | { t: 'resolve'; coup: Coup; result: CoupResult; finish: boolean }
+  | { t: 'reveal' }
+  | { t: 'nextRound' };
+
+export interface Keyed { key: string; msg: HostMessage }
+export interface Replay {
+  messages: Keyed[];
+  actions: Action[];
+  /** Coup en attente de réponse (à moi de jouer impossible tant qu'il n'est pas résolu). */
+  pending: Coup | null;
+  nextIdx: number;
+  myTurn: boolean;
+}
+
+/** Réponse honnête à un coup, à partir de mon mot (forme normalisée, A à Z). */
+export function answer(word: string, kind: 'letter' | 'word', value: string): CoupResult {
+  if (kind === 'word') return { correct: value === word };
+  const positions: number[] = [];
+  for (let i = 0; i < word.length; i++) if (word[i] === value) positions.push(i + 1);
+  return { positions };
+}
+
+/** Les lettres trouvées couvrent-elles tout le mot ? (calculé à partir des réponses) */
+function allFound(n: number, coups: Coup[], by: Role): boolean {
+  const found = new Array<boolean>(n).fill(false);
+  for (const c of coups) {
+    if (c.by !== by || !c.result) continue;
+    if ('positions' in c.result) for (const p of c.result.positions) found[p - 1] = true;
+    if ('correct' in c.result && c.result.correct) return true;
+  }
+  return found.every(Boolean);
+}
+
+export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret | null, random: () => number = Math.random): Replay {
+  const msgs: Keyed[] = [];
+  const add = (key: string, msg: HostMessage) => msgs.push({ key, msg });
+  const actions: Action[] = [];
+  const them = other(me);
+  const mine = g[me];
+  const theirs = g[them];
+  const round = g.round;
+  const coups = allCoups.filter((c) => c.round === round).sort((a, b) => a.idx - b.idx);
+  const name = (p: PlayerDoc | null) => p?.name ?? '';
+
+  // Arrivée dans la partie.
+  if (me === 'host') {
+    add('arrivee', { v: 1, t: 'created', code: g.code, playerId: g.host.uid, n: g.n, url: '' });
+    if (g.guest) add('invite', { v: 1, t: 'opponentJoined', opponent: g.guest.name });
+  } else {
+    add('arrivee', { v: 1, t: 'joined', code: g.code, playerId: g.guest?.uid ?? '', n: g.n, opponent: g.host.name });
+  }
+  if (!theirs) return { messages: msgs, actions, pending: null, nextIdx: 1, myTurn: false };
+
+  if (round > 0) {
+    const empty = { revealed: new Array<string | null>(g.n).fill(null), played: [], moves: 0 };
+    add(`manche${round}`, { v: 1, t: 'state', code: g.code, n: g.n, phase: 'choosing', opponent: name(theirs), yourTurn: false, yourWord: null, you: empty, opponentBoard: empty, nextSeq: 1 });
+  }
+
+  const myCommit = mine?.commit?.round === round;
+  const theirCommit = theirs.commit?.round === round;
+  if (myCommit && secret?.round === round) add(`mot${round}`, { v: 1, t: 'wordAccepted', original: secret.original });
+  if (theirCommit) add(`pret${round}`, { v: 1, t: 'opponentReady' });
+
+  if (g.status === 'choosing' && myCommit && theirCommit && me === 'host') actions.push({ t: 'start', premier: random() < 0.5 ? 'host' : 'guest' });
+
+  let pending: Coup | null = null;
+  let turn: Role | null = null;
+  if (g.status === 'playing' || (g.status === 'finished' && g.premier)) {
+    if (g.premier) {
+      add(`debut${round}`, { v: 1, t: 'start', yourTurn: g.premier === me });
+      turn = g.premier;
+    }
+    for (const c of coups) {
+      if (!c.result) { pending = c; break; }
+      const by = c.by === me ? 'you' : 'opponent';
+      if ('positions' in c.result) add(`c${round}-${c.idx}`, { v: 1, t: 'letterResult', by, letter: c.value, positions: c.result.positions, seq: c.idx });
+      else add(`c${round}-${c.idx}`, { v: 1, t: 'wordResult', by, word: c.value, correct: c.result.correct, seq: c.idx });
+      const done = allFound(g.n, coups.slice(0, coups.indexOf(c) + 1), c.by);
+      if (done) break;
+      turn = other(c.by);
+      add(`t${round}-${c.idx}`, { v: 1, t: 'turn', yourTurn: turn === me });
+    }
+    // Un coup de l'autre attend ma réponse : je réponds avec mon mot.
+    if (pending && pending.by === them && secret?.round === round && g.status === 'playing') {
+      const result = answer(secret.normalized, pending.kind, pending.value);
+      const finish = allFound(g.n, [...coups.filter((c) => c.result && c.idx < pending!.idx), { ...pending, result }], them);
+      actions.push({ t: 'resolve', coup: pending, result, finish });
+    }
+  }
+
+  if (g.status === 'finished') {
+    if (secret?.round === round && mine?.reveal?.round !== round && mine?.commit?.round === round) actions.push({ t: 'reveal' });
+    const theirWord = theirs.reveal?.round === round ? theirs.reveal.word : null;
+    const ready = theirWord !== null || g.reason !== 'found' || !theirCommit;
+    if (ready && g.winner) {
+      const count = (r: Role) => coups.filter((c) => c.by === r && c.result).length;
+      add(`fin${round}`, {
+        v: 1, t: 'end', winner: g.winner === me ? 'you' : 'opponent', reason: g.reason ?? 'found',
+        yourWord: secret?.round === round ? secret.original : '', opponentWord: theirWord ?? '',
+        yourMoves: count(me), opponentMoves: count(them),
+        durationMs: Math.max(0, (g.endedAt ?? 0) - (g.startedAt ?? g.endedAt ?? 0)),
+      });
+      if (theirs.rematch === round && mine?.rematch !== round) add(`revanche${round}`, { v: 1, t: 'rematchRequested' });
+    }
+    if (me === 'host' && mine?.rematch === round && theirs.rematch === round) actions.push({ t: 'nextRound' });
+  }
+
+  const nextIdx = (coups.at(-1)?.idx ?? 0) + 1;
+  return { messages: msgs, actions, pending, nextIdx, myTurn: g.status === 'playing' && !pending && turn === me };
+}
+
+/** Vérifie, à la fin, que l'autre a dit vrai : empreinte du mot et chacune de ses réponses. */
+export function verify(theirWordNormalized: string, coups: Coup[], me: Role, round: number): boolean {
+  for (const c of coups) {
+    if (c.round !== round || c.by !== me || !c.result) continue;
+    const honest = answer(theirWordNormalized, c.kind, c.value);
+    if (JSON.stringify(honest) !== JSON.stringify(c.result)) return false;
+  }
+  return true;
+}
+
+export async function sha256(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+export const commitText = (normalized: string, salt: string) => `${normalized}:${salt}`;

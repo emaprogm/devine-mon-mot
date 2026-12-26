@@ -1,0 +1,57 @@
+# Publie la page de téléchargement et la version web du jeu sur GitHub Pages
+# à chaque modification de la branche main.
+name: Page et version web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Installer
+        working-directory: web
+        run: npm ci
+      - name: Tester
+        working-directory: web
+        run: npm test
+      - name: Construire le jeu
+        working-directory: web
+        run: npm run build
+      - name: Assembler la page
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          cp -r web/dist _site/jeu
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Devine mon mot</title>
+<meta name="description" content="Devine le mot de l'autre, lettre par lettre. Jeu gratuit à deux : sur Android ou dans le navigateur.">
+<meta property="og:title" content="Devine mon mot">
+<meta property="og:description" content="Devine le mot de l'autre, lettre par lettre. Joue avec un ami, sur Android ou dans le navigateur.">
+<meta property="og:image" content="https://emaprogm.github.io/devine-mon-mot/icone.png">
+<link rel="icon" href="favicon.png">
+<style>
+@font-face { font-family: 'Poppins'; font-weight: 400; font-display: swap; src: url('jeu/fonts/poppins-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-weight: 500; font-display: swap; src: url('jeu/fonts/poppins-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-weight: 700; font-display: swap; src: url('jeu/fonts/poppins-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Caveat'; font-weight: 700; font-display: swap; src: url('jeu/fonts/caveat-latin-700-normal.woff2') format('woff2'); }
+:root { color-scheme: light; --bg: #faf7f2; --surface: #fff; --muted-bg: #f4efe8; --ink: #1f2430; --muted: #5f6670; --border: #e0d9cf; --accent: #c2410c; --on-accent: #fff; --shadow: #1f24301f; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #1c1b1a; --surface: #2a2826; --muted-bg: #33302d; --ink: #eee; --muted: #b8b2aa; --border: #3d3a36; --accent: #ff922b; --on-accent: #1c1b1a; --shadow: #0006; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 'Poppins', system-ui, sans-serif; }
+main { max-width: 880px; margin: 0 auto; padding: 40px 20px 32px; display: flex; flex-direction: column; gap: 28px; }
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.hero img { width: 96px; height: 96px; border-radius: 20px; }
+h1 { margin: 0; font-size: 34px; font-weight: 700; }
+.accroche { margin: 0; color: var(--muted); }
+.mot { display: flex; gap: 8px; margin-top: 8px; }
+.mot span { width: 44px; height: 52px; display: grid; place-items: center; background: var(--surface); border-radius: 3px; box-shadow: 0 3px 8px var(--shadow); border-bottom: 3px solid var(--accent); font-weight: 700; font-size: 22px; }
+.mot span.vide { background: var(--muted-bg); border-bottom-color: #868e96; box-shadow: none; }
+.choix { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.carte { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 3px 8px var(--shadow); padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.carte.conseille { border: 2px solid var(--accent); }
+.carte h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.carte p, .carte ol { margin: 0; color: var(--muted); font-size: 14px; }
+.carte ol { padding-left: 20px; }
+.pousse { flex: 1; }
+.btn { display: block; text-align: center; text-decoration: none; font-weight: 700; padding: 12px 16px; border-radius: 4px; background: var(--accent); color: var(--on-accent); }
+.btn.secondaire { background: var(--surface); color: var(--ink); border: 1px solid var(--border); font-weight: 500; }
+.etiquette { font: 700 22px 'Caveat', cursive; color: var(--accent); }
+.aide { background: var(--muted-bg); border-radius: 4px; padding: 16px 20px; font-size: 14px; color: var(--muted); }
+.aide h2 { margin: 0 0 6px; font-size: 16px; color: var(--ink); }
+.aide ol { margin: 0; padding-left: 20px; }
+footer { text-align: center; font-size: 12px; color: var(--muted); }
+footer a { color: inherit; }
+@media (max-width: 640px) { .choix { grid-template-columns: 1fr; } h1 { font-size: 28px; } main { padding-top: 28px; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <img src="icone.png" alt="" width="96" height="96">
+    <h1>Devine mon mot</h1>
+    <p class="accroche">Devine le mot de l'autre, lettre par lettre.</p>
+    <div class="mot" aria-hidden="true"><span>M</span><span>O</span><span>T</span><span class="vide"></span></div>
+  </section>
+
+  <section class="choix">
+    <div class="carte" id="android">
+      <span class="etiquette" hidden>Pour ton téléphone</span>
+      <h2>Télécharger pour Android</h2>
+      <p>L'appli s'installe sur le téléphone et marche aussi sans réseau contre le robot.</p>
+      <ol>
+        <li>Touche le bouton : le fichier <b>DevineMonMot.apk</b> se télécharge.</li>
+        <li>Ouvre-le. Android demande d'autoriser cette source : <b>Paramètres</b>, active <b>Autoriser</b>, puis reviens et <b>Installer</b>.</li>
+        <li>Si Play Protect avertit : <b>Plus de détails</b> puis <b>Installer quand même</b>.</li>
+      </ol>
+      <div class="pousse"></div>
+      <a class="btn" href="https://github.com/emaprogm/devine-mon-mot/releases/latest/download/DevineMonMot.apk">Télécharger l'APK</a>
+    </div>
+    <div class="carte" id="web">
+      <span class="etiquette" hidden>Pour ton appareil</span>
+      <h2>Jouer dans le navigateur</h2>
+      <p>Rien à installer. Pour iPhone, iPad, PC, Mac ou Android. Même compte et même duel que l'appli.</p>
+      <ol>
+        <li>Touche le bouton : le jeu s'ouvre.</li>
+        <li>Sur iPhone, pour l'avoir comme une appli : bouton <b>Partager</b> puis <b>Sur l'écran d'accueil</b>.</li>
+      </ol>
+      <div class="pousse"></div>
+      <a class="btn secondaire" href="jeu/">Jouer maintenant</a>
+    </div>
+  </section>
+
+  <section class="aide">
+    <h2>Jouer avec un ami</h2>
+    <ol>
+      <li>Chacun ouvre <b>Réglages</b> et crée son compte (e-mail et mot de passe).</li>
+      <li>L'un touche <b>Créer une partie</b> : un code de 4 lettres et un QR s'affichent.</li>
+      <li>L'autre touche <b>Rejoindre une partie</b> et tape le code, ou scanne le QR avec l'appareil photo.</li>
+    </ol>
+  </section>
+
+  <footer>
+    Version de test gratuite. <a href="https://github.com/emaprogm/devine-mon-mot/releases">Toutes les versions</a> · Dictionnaire Grammalecte · Polices sous licence SIL OFL.
+  </footer>
+</main>
+<script>
+  // Met en avant le bon choix selon l'appareil : Android → l'APK, sinon → le navigateur.
+  const android = /android/i.test(navigator.userAgent);
+  const carte = document.getElementById(android ? 'android' : 'web');
+  carte.classList.add('conseille');
+  carte.querySelector('.etiquette').hidden = false;
+  carte.querySelector('.btn').classList.remove('secondaire');
+  if (android) document.querySelector('#web .btn').classList.add('secondaire');
+  else document.querySelector('#android .btn').classList.add('secondaire');
+</script>
+</body>
+</html>
