@@ -52,6 +52,13 @@
 - Duel : `GameDoc.coeurs`, `liesOf`, `verify(…, coeurs)` dans `duel/logic.ts`. Les règles Firestore n'ont pas changé.
 - Ambiance : `src/ambiance.ts` (voix par la synthèse vocale de l'appareil ; absente dans l'appli Android, car sa WebView ne la fournit pas ; présente dans Chrome Android, iPhone, Windows).
 
-## État : version 1.1.0
+## Version 1.2 : options de partie, langues, temps, avatars
+- Dictionnaires : `web/public/dict.fr.json`, `dict.en.json`, `dict.es.json`, fabriqués par `outils/dicos/construire.py` (Hunspell + fréquences wordfreq). Chaque mot a une 3e valeur : fréquence Zipf × 10. Le français a la liste `anglicismes` (mots aussi anglais, de graphie anglaise, plus fréquents en anglais) : c'est une estimation, pas une liste parfaite.
+- `Dictionary.pick(n, nombre, { niveau, pur })` : simples ≥ 38, standards 26–41, compliqués 1–27 (élargi s'il y a trop peu de mots). `validate(..., { pur })` refuse un anglicisme (code `anglicism`).
+- Duel : `GameDoc.options = { langue, niveau, delai }`, `PlayerDoc.avatar` (emoji ou JPEG ≤ 16 Ko). Celui qui rejoint lit la partie (`readDuel`) et charge le bon dictionnaire avant d'entrer.
+- Temps écoulé : message client `pass`, message hôte `timeout`. En duel, c'est un coup « mot » d'une seule lettre (`PASSE = 'Z'`), ce qui passe les règles de sécurité sans les changer. Le compte à rebours est tenu par l'appli du joueur concerné.
+- Cœurs : la question est posée même sans cœur (`letterAsked` avec `coeurs: 0`).
+
+## État : version 1.2.0 (la 1.1.0 ci-dessous reste valable)
 Non vérifié faute d'outils ici (pas de Windows, Android bloqué par le réseau) : la fabrication réelle du .exe et de l'.apk, le retour Android et les marges d'écran dans l'appli, l'export de sauvegarde sur Android, la retouche de signature sur le vrai fichier Gradle.
 Pistes : scan du QR par la caméra ; notifications quand l'ami a joué ; signature pour le Play Store.

@@ -53,6 +53,7 @@ export const WORD_REJECT_CODES = [
   'ligature',
   'wrongLength',
   'unknown',
+  'anglicism',
 ] as const;
 export type WordRejectCode = (typeof WORD_REJECT_CODES)[number];
 
@@ -125,6 +126,13 @@ export interface AnswerLetterMsg {
   lie: boolean;
 }
 
+/** Temps de réflexion écoulé : le joueur passe son tour. */
+export interface PassMsg {
+  v: 1;
+  t: 'pass';
+  seq: number;
+}
+
 export type ClientMessage =
   | CreateMsg
   | JoinMsg
@@ -135,7 +143,8 @@ export type ClientMessage =
   | RematchMsg
   | LeaveMsg
   | PingMsg
-  | AnswerLetterMsg;
+  | AnswerLetterMsg
+  | PassMsg;
 
 // ---------------------------------------------------------------------------
 // Messages de l'hôte vers le client
@@ -302,6 +311,14 @@ export interface PongMsg {
   t: 'pong';
 }
 
+/** Un joueur a laissé passer son temps de réflexion : il passe son tour. */
+export interface TimeoutMsg {
+  v: 1;
+  t: 'timeout';
+  by: Side;
+  seq: number;
+}
+
 export type HostMessage =
   | CreatedMsg
   | JoinedMsg
@@ -323,7 +340,8 @@ export type HostMessage =
   | CoeursMsg
   | LetterAskedMsg
   | WaitingAnswerMsg
-  | MensongesMsg;
+  | MensongesMsg
+  | TimeoutMsg;
 
 export type Message = ClientMessage | HostMessage;
 export type MessageType = Message['t'];

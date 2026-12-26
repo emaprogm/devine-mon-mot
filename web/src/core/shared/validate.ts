@@ -100,6 +100,7 @@ const CLIENT_SCHEMAS = {
   leave: {},
   ping: {},
   answerLetter: { lie: isBool },
+  pass: { seq: isSeq },
 } satisfies Record<ClientMessage['t'], Record<string, Check>>;
 
 const HOST_SCHEMAS = {
@@ -142,6 +143,7 @@ const HOST_SCHEMAS = {
   letterAsked: { letter: isLetter, coeurs: isInt(0, 3) },
   waitingAnswer: { letter: isLetter },
   mensonges: { yours: isLetters, theirs: isLetters },
+  timeout: { by: isSide, seq: isSeq },
 } satisfies Record<HostMessage['t'], Record<string, Check>>;
 
 const SCHEMAS: Record<string, Record<string, Check>> = { ...CLIENT_SCHEMAS, ...HOST_SCHEMAS };

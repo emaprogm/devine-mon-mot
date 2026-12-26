@@ -10,20 +10,21 @@ import {
   type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
 import type { Session } from '../robot-session.js';
-import { answer, commitText, coupId, finishes, other, replay, sha256, verify, type Coup, type GameDoc, type MySecret, type PlayerDoc, type Role } from './logic.js';
+import { answer, commitText, coupId, finishes, liesOf, other, OPTIONS_PAR_DEFAUT, PASSE, replay, sha256, verify, type Coup, type GameDoc, type MySecret, type PartieOptions, type PlayerDoc, type Role } from './logic.js';
 
 export type DuelListener = (msg: HostMessage) => void;
-export interface DuelHooks { onCheat?: (name: string) => void; onProblem?: (text: string) => void }
+export interface DuelHooks { onCheat?: (name: string) => void; onProblem?: (text: string) => void; onGame?: (g: GameDoc) => void }
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const randomCode = (random: () => number = Math.random) => Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(random() * CODE_LETTERS.length)]).join('');
 const newSalt = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
-const player = (uid: string, name: string): PlayerDoc => ({ uid, name: name.slice(0, 20), commit: null, reveal: null, rematch: null, lastSeen: Date.now() });
+const player = (uid: string, name: string, avatar?: string): PlayerDoc => ({ uid, name: name.slice(0, 20), commit: null, reveal: null, rematch: null, lastSeen: Date.now(),
+  ...(avatar && avatar.length <= 16_000 && { avatar }) });
 
 /** Mémoire du mot secret sur l'appareil (pour reprendre après une coupure). */
 export interface SecretKeeper { get(key: string): string | null; set(key: string, v: string): void }
 
-export async function createDuel(db: Firestore, uid: string, name: string, n: number, coeurs = false): Promise<string> {
+export async function createDuel(db: Firestore, uid: string, name: string, n: number, coeurs = false, options: PartieOptions = OPTIONS_PAR_DEFAUT, avatar?: string): Promise<string> {
   for (let i = 0; i < 8; i++) {
     const code = randomCode();
     const ref = doc(db, 'games', code);
@@ -31,7 +32,7 @@ export async function createDuel(db: Firestore, uid: string, name: string, n: nu
       const snap = await tx.get(ref);
       if (snap.exists()) return false;
       const now = Date.now();
-      const g: GameDoc = { v: 1, code, n, round: 0, status: 'waiting', host: player(uid, name), guest: null, members: [uid], turn: null, premier: null,
+      const g: GameDoc = { v: 1, code, n, round: 0, status: 'waiting', host: player(uid, name, avatar), guest: null, options, members: [uid], turn: null, premier: null,
         startedAt: null, endedAt: null, winner: null, reason: null, createdAt: now, updatedAt: now, ...(coeurs && { coeurs: true }) };
       tx.set(ref, g);
       return true;
@@ -42,7 +43,7 @@ export async function createDuel(db: Firestore, uid: string, name: string, n: nu
 }
 
 export type JoinError = 'introuvable' | 'complete' | 'toi' | 'reseau';
-export async function joinDuel(db: Firestore, code: string, uid: string, name: string): Promise<true | JoinError> {
+export async function joinDuel(db: Firestore, code: string, uid: string, name: string, avatar?: string): Promise<true | JoinError> {
   const ref = doc(db, 'games', code);
   try {
     return await runTransaction(db, async (tx) => {
@@ -52,7 +53,7 @@ export async function joinDuel(db: Firestore, code: string, uid: string, name: s
       if (g.members.includes(uid)) return true as const;
       if (g.host.uid === uid) return 'toi' as const;
       if (g.status !== 'waiting' || g.guest) return 'complete' as const;
-      tx.update(ref, { guest: player(uid, name), members: [g.host.uid, uid], status: 'choosing', updatedAt: Date.now() });
+      tx.update(ref, { guest: player(uid, name, avatar), members: [g.host.uid, uid], status: 'choosing', updatedAt: Date.now() });
       return true as const;
     });
   } catch { return 'reseau'; }
@@ -80,6 +81,7 @@ export class DuelSession implements Session {
       if (!snap.exists()) return this.hooks.onProblem?.('Cette partie n’existe plus.');
       this.game = snap.data() as GameDoc;
       this.role = this.game.host.uid === uid ? 'host' : 'guest';
+      this.hooks.onGame?.(this.game);
       this.listenCoups();
       this.update();
     }, () => this.hooks.onProblem?.('La partie n’est plus accessible. Vérifie ta connexion.')));
@@ -183,7 +185,7 @@ export class DuelSession implements Session {
     switch (msg.t) {
       case 'setWord': {
         if (g.status !== 'choosing' || g[this.role]?.commit?.round === g.round) return;
-        const res = this.dictionary.validate(msg.word, g.n);
+        const res = this.dictionary.validate(msg.word, g.n, { pur: g.options?.langue === 'fr-pur' });
         if (!res.ok) {
           this.listener({ v: 1, t: 'wordRejected', code: res.code === 'invalidLength' ? 'wrongLength' : res.code });
           return;
@@ -194,11 +196,17 @@ export class DuelSession implements Session {
           updateDoc(ref, { [`${this.role}.commit`]: { round: g.round, hash }, updatedAt: Date.now() }).catch(() => this.hooks.onProblem?.('Ton mot n’a pas pu être envoyé. Vérifie ta connexion.')));
         return;
       }
+      case 'pass':
       case 'guessLetter':
       case 'guessWord': {
         const idx = this.pendingMove;
         if (idx === null) return;
         this.pendingMove = null;
+        if (msg.t === 'pass') {
+          const c: Coup = { round: g.round, idx, by: this.role, kind: 'word', value: PASSE, result: null, at: Date.now() };
+          setDoc(doc(this.db, 'games', this.code, 'coups', coupId(g.round, idx)), c).catch(() => { this.pendingMove = idx; });
+          return;
+        }
         const value = normalize(msg.t === 'guessLetter' ? msg.letter : msg.word.trim());
         if (msg.t === 'guessWord' && value.length !== g.n) {
           this.listener({ v: 1, t: 'error', code: 'wrongLength' });
@@ -219,8 +227,10 @@ export class DuelSession implements Session {
         if (!c || !s || g.status !== 'playing') return;
         this.ask = null;
         const honest = answer(s.normalized, 'letter', c.value);
-        const result = msg.lie ? { positions: [] } : honest;
         const coups = this.askCoups.filter((x) => x.round === g.round);
+        // Sans cœur restant, un mensonge n'est plus possible : la vraie réponse part.
+        const left = (g.coeurs ? coeursPour(g.n) : 0) - liesOf(s.normalized, coups, this.role).length;
+        const result = msg.lie && left > 0 ? { positions: [] } : honest;
         void this.act({ t: 'resolve', coup: c, result, finish: finishes(g.n, coups, c, result, c.by) }, g);
         return;
       }
@@ -279,6 +289,13 @@ export class DuelSession implements Session {
     clearInterval(this.heartbeat);
     clearInterval(this.watch);
   }
+}
+
+/** Lit une partie (options, langue) avant d'y entrer. */
+export { OPTIONS_PAR_DEFAUT } from './logic.js';
+/** Lit une partie (options, langue) avant d'y entrer. */
+export async function readDuel(db: Firestore, code: string): Promise<GameDoc | null> {
+  try { const s = await getDoc(doc(db, 'games', code)); return s.exists() ? (s.data() as GameDoc) : null; } catch { return null; }
 }
 
 export async function gameExists(db: Firestore, code: string): Promise<boolean> {

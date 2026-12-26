@@ -4,5 +4,6 @@
   "dict.notLetters": "Utilise uniquement des lettres, sans chiffre, espace ni symbole.",
   "dict.ligature": "Les lettres « œ » et « æ » ne sont pas utilisées dans ce jeu.",
   "dict.wrongLength": "Ton mot doit avoir {n} lettres (tu en as écrit {count}).",
-  "dict.unknown": "Ce mot n'existe pas. Vérifie l'orthographe."
+  "dict.unknown": "Ce mot n'existe pas. Vérifie l'orthographe.",
+  "dict.anglicism": "Ce mot vient de l'anglais : cette partie se joue en 100 % français."
 }

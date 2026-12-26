@@ -42,3 +42,20 @@
 - Nouveaux bruitages ; vibration à la question sur Android. Animations coupées si l'appareil demande moins de mouvement.
 - Règles : nouvelle partie « Les cœurs de mensonge ».
 - Le QR d'une partie ouvre la version web directement sur « Rejoindre », code rempli.
+
+## 1.2.0 — 26/12/2026 — après le premier test à deux
+Auto-évaluation du test (ce qui n'allait pas → ce qui a changé) :
+- On ne voyait pas combien de fois on avait menti → sous ton mot : « Tu as menti 1 fois : il te reste 1 mensonge », et la même ligne dans la fenêtre de question.
+- Sans cœur, la réponse partait toute seule, donc l'autre devinait qu'il n'y avait plus de cœur → la question est maintenant **toujours** posée. Sans cœur, seul le bouton de vérité reste, avec « Tu as déjà menti 2 fois. Tu n'as plus de cœur ». L'autre voit toujours « X réfléchit… » : le suspense reste. Même règle contre le robot et en duel ; l'appli refuse elle-même un mensonge sans cœur (pas de fausse alerte de triche).
+- La musique ne se lançait pas sur téléphone (le son n'est permis qu'après un toucher) → l'audio se réveille au premier toucher, la musique démarre alors. Bouton 🎵 pendant la partie pour la couper ou la remettre.
+- Pas de son sur les boutons → « Sons des boutons » (activé par défaut) : petit clic sur chaque bouton, son de touche sur le clavier du jeu, tic-tac les 5 dernières secondes.
+- Tout était mélangé dans Réglages → un menu, puis un écran par sujet : Clair ou sombre, Style du jeu, Sons musique et voix, Difficulté du robot, Compte, Mon avatar, Sauvegarde, Règles, À propos.
+- La connexion était cachée dans Réglages → écran « Mon compte » à part ; l'accueil invite à se connecter ; « Créer » ou « Rejoindre » sans compte passe par la connexion puis revient au duel.
+- Les mots proposés allaient dans tous les sens (mots très rares) → niveau des mots : simples, standards, compliqués (d'après la fréquence d'usage réelle de chaque mot).
+- Mots anglais dans une partie en français (« snack ») → langue des mots : Français, 100 % français (sans mots venus de l'anglais), English, Español. Le créateur choisit ; celui qui rejoint voit les options en arrivant.
+- On attendait trop longtemps l'autre → temps de réflexion : sans limite, 1 minute ou 2 minutes. Temps écoulé : on passe son tour ; pour une question, la vraie réponse part.
+- Avatars : 24 emojis ou ta photo (réduite sur l'appareil à 128 × 128). En duel, l'adversaire voit ton avatar.
+- Règles mises à jour (A1) : question toujours posée, options de partie.
+- Tests : 93 (jeu), 13 (Firebase, dont un duel en anglais avec temps écoulé et mensonge refusé sans cœur), parcours navigateur de 23 étapes, 144 captures (4 styles × clair/sombre × 360/1280) sans débordement ni erreur.
+- Rien à changer dans les règles de sécurité Firebase.
+

@@ -49,9 +49,10 @@ export function champ(o: { label: string; value?: string; placeholder?: string; 
 }
 
 /** carte_joueur : Actif = oui | non. */
-export const carteJoueur = (name: string, moves: number, actif: boolean) =>
+export const carteJoueur = (name: string, moves: number, actif: boolean, avatar?: string) =>
   h('div', { class: actif ? 'carte-joueur actif' : 'carte-joueur' },
     actif ? h('span', { class: 'point', 'aria-label': 'à son tour' }, '●') : null,
+    avatar !== undefined ? avatarEl(avatar, name, 'mini') : null,
     h('span', { class: 'nom' }, name), h('span', { class: 'coups' }, `${moves} ${moves > 1 ? 'coups' : 'coup'}`));
 
 const ICONES = { succes: '✓', erreur: '✗', alerte: '⟳', info: 'i' } as const;
@@ -115,3 +116,18 @@ export function entetePc(nav: { text: string; active: boolean; onClick: Fn }[] |
   }
   return hd;
 }
+
+/** Avatar rond : photo, emoji, ou initiale du prénom. */
+export function avatarEl(avatar: string | undefined, name: string, taille: 'mini' | 'moyen' | 'grand' | 'geant' = 'grand'): HTMLElement {
+  const cls = `avatar ${taille}`;
+  if (avatar?.startsWith('data:image/')) return h('div', { class: `${cls} photo`, 'aria-hidden': 'true' }, h('img', { src: avatar, alt: '' }));
+  if (avatar) return h('div', { class: `${cls} emoji`, 'aria-hidden': 'true' }, avatar);
+  return h('div', { class: cls, 'aria-hidden': 'true' }, (name.trim()[0] ?? '?').toUpperCase());
+}
+
+/** Ligne de menu des réglages : un sujet par écran. */
+export const ligneMenu = (icone: string, titre: string, detail: string, onClick: Fn) =>
+  h('button', { class: 'ligne-menu', type: 'button', onclick: onClick },
+    h('span', { class: 'icone', 'aria-hidden': 'true' }, icone),
+    h('span', { class: 'textes' }, h('span', { class: 'titre' }, titre), h('span', { class: 'detail' }, detail)),
+    h('span', { class: 'fleche', 'aria-hidden': 'true' }, '›'));

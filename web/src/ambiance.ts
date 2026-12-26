@@ -34,7 +34,7 @@ export function dire(texte: string, actif: boolean): void {
 }
 
 // ---------- Bruitages ----------
-export type Bruit = 'found' | 'missed' | 'win' | 'lose' | 'ask' | 'lie' | 'exposed' | 'hot';
+export type Bruit = 'found' | 'missed' | 'win' | 'lose' | 'ask' | 'lie' | 'exposed' | 'hot' | 'clic' | 'touche' | 'tic' | 'temps';
 const NOTES: Record<Bruit, [number, number][]> = {
   // [fréquence, durée en secondes]
   found: [[660, 0.12], [880, 0.16]],
@@ -45,7 +45,19 @@ const NOTES: Record<Bruit, [number, number][]> = {
   lie: [[392, 0.1], [311, 0.1], [262, 0.22]],
   exposed: [[784, 0.08], [622, 0.08], [784, 0.08], [622, 0.2]],
   hot: [[440, 0.08], [554, 0.08], [659, 0.08], [880, 0.2]],
+  clic: [[1200, 0.03]],
+  touche: [[900, 0.04]],
+  tic: [[1500, 0.05]],
+  temps: [[330, 0.12], [330, 0.12], [262, 0.3]],
 };
+const VOLUME: Partial<Record<Bruit, number>> = { lie: 0.04, exposed: 0.04, clic: 0.035, touche: 0.05, tic: 0.04 };
+
+/**
+ * Les appareils (Android surtout) n'autorisent le son qu'après un geste de l'utilisateur :
+ * on « réveille » l'audio au premier toucher, puis la musique peut démarrer à tout moment.
+ */
+export function reveillerAudio(): void { audio(); }
+export const musiqueEnCours = () => timer !== null;
 export function bruit(nom: Bruit, actif: boolean): void {
   const a = actif ? audio() : null;
   if (!a) return;
@@ -53,10 +65,10 @@ export function bruit(nom: Bruit, actif: boolean): void {
   for (const [f, d] of NOTES[nom]) {
     const o = a.createOscillator();
     const g = a.createGain();
-    o.type = nom === 'lie' || nom === 'exposed' ? 'square' : 'triangle';
+    o.type = nom === 'lie' || nom === 'exposed' ? 'square' : nom === 'clic' || nom === 'tic' ? 'sine' : 'triangle';
     o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(nom === 'lie' || nom === 'exposed' ? 0.04 : 0.09, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(VOLUME[nom] ?? 0.09, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(g).connect(a.destination);
     o.start(t);
@@ -90,6 +102,8 @@ function boucle(): void {
   const a = audio();
   if (!a || !master) return;
   const tempo = tension ? 0.22 : 0.34;
+  // Audio pas encore autorisé (aucun geste) : on attend sans empiler de notes.
+  if (a.state !== 'running') { timer = setTimeout(boucle, 500); return; }
   const accord = ACCORDS[Math.floor(pas / 8) % ACCORDS.length]!;
   const t = a.currentTime + 0.02;
   const i = pas % 8;

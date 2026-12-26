@@ -25,7 +25,25 @@ export interface PlayerDoc {
   rematch: number | null;
   /** Change à chaque signe de vie (sert seulement à voir s'il bouge encore). */
   lastSeen: number;
+  /** Avatar : un emoji, ou une petite photo (image JPEG en data URL, 16 Ko au plus). */
+  avatar?: string;
 }
+
+/** Langue des mots d'une partie : français (avec ou sans anglicismes), anglais, espagnol. */
+export type Langue = 'fr' | 'fr-pur' | 'en' | 'es';
+export type NiveauMots = 'simples' | 'standards' | 'compliques';
+/** Options choisies par le créateur, montrées à celui qui rejoint. */
+export interface PartieOptions {
+  langue: Langue;
+  niveau: NiveauMots;
+  /** Temps de réflexion par coup, en secondes (0 = sans limite). */
+  delai: number;
+}
+export const OPTIONS_PAR_DEFAUT: PartieOptions = { langue: 'fr', niveau: 'standards', delai: 0 };
+
+/** Coup « temps écoulé » : un mot d'une seule lettre, impossible pour une vraie proposition. */
+export const PASSE = 'Z';
+export const isPasse = (c: Pick<Coup, 'kind' | 'value'>) => c.kind === 'word' && c.value.length === 1;
 
 export interface GameDoc {
   v: 1;
@@ -46,6 +64,8 @@ export interface GameDoc {
   updatedAt: number;
   /** Variante cœurs de mensonge (choisie par le créateur). */
   coeurs?: boolean;
+  /** Langue, niveau des mots et temps de réflexion (absent = français, sans limite). */
+  options?: PartieOptions;
 }
 
 export type CoupResult = { positions: number[] } | { correct: boolean };
@@ -154,7 +174,8 @@ export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret 
     for (const c of coups) {
       if (!c.result) { pending = c; break; }
       const by = c.by === me ? 'you' : 'opponent';
-      if ('positions' in c.result) add(`c${round}-${c.idx}`, { v: 1, t: 'letterResult', by, letter: c.value, positions: c.result.positions, seq: c.idx });
+      if (isPasse(c)) add(`c${round}-${c.idx}`, { v: 1, t: 'timeout', by, seq: c.idx });
+      else if ('positions' in c.result) add(`c${round}-${c.idx}`, { v: 1, t: 'letterResult', by, letter: c.value, positions: c.result.positions, seq: c.idx });
       else add(`c${round}-${c.idx}`, { v: 1, t: 'wordResult', by, word: c.value, correct: c.result.correct, seq: c.idx });
       const done = allFound(g.n, coups.slice(0, coups.indexOf(c) + 1), c.by);
       if (done) break;
@@ -163,9 +184,10 @@ export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret 
     }
     // Un coup de l'autre attend ma réponse : je réponds avec mon mot.
     if (pending && pending.by === them && secret?.round === round && g.status === 'playing') {
-      const left = coeurs - liesOf(secret.normalized, coups, me).length;
-      if (left > 0 && pending.kind === 'letter') {
-        // Cœurs de mensonge : c'est le joueur qui choisit sa réponse.
+      const left = Math.max(0, coeurs - liesOf(secret.normalized, coups, me).length);
+      if (coeurs && pending.kind === 'letter') {
+        // Cœurs de mensonge : la question est toujours posée au joueur, même sans cœur
+        // (il ne peut alors que dire la vérité) : l'autre ne sait pas s'il en reste.
         ask = pending;
         add(`q${round}-${pending.idx}`, { v: 1, t: 'letterAsked', letter: pending.value, coeurs: left });
       } else {
@@ -183,7 +205,7 @@ export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret 
     const theirWord = theirs.reveal?.round === round ? theirs.reveal.word : null;
     const ready = theirWord !== null || g.reason !== 'found' || !theirCommit;
     if (ready && g.winner) {
-      const count = (r: Role) => coups.filter((c) => c.by === r && c.result).length;
+      const count = (r: Role) => coups.filter((c) => c.by === r && c.result && !isPasse(c)).length;
       add(`fin${round}`, {
         v: 1, t: 'end', winner: g.winner === me ? 'you' : 'opponent', reason: g.reason ?? 'found',
         yourWord: secret?.round === round ? secret.original : '', opponentWord: theirWord ?? '',

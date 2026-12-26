@@ -25,8 +25,15 @@ export type StyleName = 'papier' | 'bois' | 'plat' | 'pate';
 export type Theme = 'auto' | 'light' | 'dark';
 export type Level = 'easy' | 'medium' | 'hard';
 
-export interface Profil { name: string }
-export interface Reglages { style: StyleName; theme: Theme; level: Level; sounds: boolean; vibrations: boolean; n: number; voix: boolean; musique: boolean; coeurs: boolean }
+/** Avatar : un emoji, ou une petite photo (data URL JPEG). */
+export interface Profil { name: string; avatar?: string }
+export type Langue = 'fr' | 'fr-pur' | 'en' | 'es';
+export type NiveauMots = 'simples' | 'standards' | 'compliques';
+export interface Reglages { style: StyleName; theme: Theme; level: Level; sounds: boolean; vibrations: boolean; n: number; voix: boolean; musique: boolean; coeurs: boolean;
+  /** Sons des boutons et des touches. */
+  clics: boolean;
+  /** Options de partie : langue et niveau des mots, temps de réflexion (secondes, 0 = sans limite). */
+  langue: Langue; niveauMots: NiveauMots; delai: number }
 export interface Partie {
   mode: 'robot' | 'duel';
   opponent: string;
@@ -43,7 +50,7 @@ export interface Partie {
 }
 
 export const STYLES: StyleName[] = ['papier', 'bois', 'plat', 'pate'];
-export const DEFAULT_REGLAGES: Reglages = { style: 'papier', theme: 'auto', level: 'medium', sounds: true, vibrations: true, n: 6, voix: true, musique: true, coeurs: true };
+export const DEFAULT_REGLAGES: Reglages = { style: 'papier', theme: 'auto', level: 'medium', sounds: true, vibrations: true, n: 6, voix: true, musique: true, coeurs: true, clics: true, langue: 'fr', niveauMots: 'standards', delai: 0 };
 
 /** Petit stockage clé-valeur, remplaçable dans les tests. */
 export interface KV { get(k: string): string | null; set(k: string, v: string): void; remove(k: string): void; keys(): string[] }
@@ -166,7 +173,7 @@ export class Store {
 
   // ---- Raccourcis ----
   profil(): Profil { return { name: '', ...(this.get<Profil>('profil')?.data ?? {}) }; }
-  setProfil(p: Profil): void { this.put('profil', p, 'profil'); }
+  setProfil(p: Partial<Profil>): void { this.put('profil', { ...this.profil(), ...p }, 'profil'); }
   reglages(): Reglages { return { ...DEFAULT_REGLAGES, ...(this.get<Reglages>('reglages')?.data ?? {}) }; }
   setReglages(r: Partial<Reglages>): void { this.put('reglages', { ...this.reglages(), ...r }, 'reglages'); }
   parties(): Fiche<Partie>[] {

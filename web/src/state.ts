@@ -273,6 +273,10 @@ export function reduce(v: GameView, msg: HostMessage): GameView {
       return { ...next, waiting: msg.letter, sending: false, announce: `${name(v)} réfléchit à sa réponse…` };
     case 'mensonges':
       return { ...next, lies: { yours: msg.yours, theirs: msg.theirs } };
+    case 'timeout':
+      return msg.by === 'you'
+        ? { ...next, nextSeq: msg.seq + 1, announce: 'Temps écoulé : tu passes ton tour.' }
+        : { ...next, announce: `Temps écoulé : ${name(v)} passe son tour.` };
   }
 }
 

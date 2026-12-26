@@ -4,7 +4,7 @@
  *  - NetSession : l'hôte est le serveur, joint par WebSocket (duel).
  * Les deux reçoivent des messages client et renvoient des messages hôte du protocole.
  */
-import type { Dictionary } from '@devine-mon-mot/dict';
+import type { Dictionary, Niveau } from '@devine-mon-mot/dict';
 import {
   Game,
   RECONNECT_SECONDS,
@@ -62,6 +62,9 @@ export interface LocalOptions {
   robotName: string;
   /** Variante cœurs de mensonge. */
   coeurs?: boolean;
+  /** « 100 % français » et niveau des mots (mot du robot). */
+  pur?: boolean;
+  niveau?: Niveau;
 }
 
 /** Partie contre le robot : le moteur tourne dans la page, aucun réseau n'est utilisé. */
@@ -83,6 +86,7 @@ export class LocalSession implements Session {
       dictionary: o.dictionary,
       random: o.random ?? Math.random,
       coeurs: o.coeurs ?? false,
+      pur: o.pur ?? false,
     });
     this.words = o.dictionary.normalizedWords(o.n);
     this.game.addPlayer(ME, 'Moi');
@@ -111,6 +115,8 @@ export class LocalSession implements Session {
       }
       case 'answerLetter':
         return this.deliver(this.game.answerLetter(ME, msg.lie));
+      case 'pass':
+        return this.deliver(this.game.pass(ME, msg.seq));
       case 'leave':
         this.deliver(this.game.leave(ME));
         return this.close();
@@ -125,7 +131,10 @@ export class LocalSession implements Session {
   }
 
   private botChoosesWord(): void {
-    this.deliver(this.game.setWord(BOT, pickBotWord(this.words, this.o.random ?? Math.random)));
+    const random = this.o.random ?? Math.random;
+    // Mot du robot : du niveau choisi (mots simples, standards ou compliqués), sinon au hasard.
+    const [choice] = this.o.niveau || this.o.pur ? this.o.dictionary.pick(this.o.n, 1, { niveau: this.o.niveau, pur: this.o.pur }, random) : [];
+    this.deliver(this.game.setWord(BOT, choice ? choice[1] : pickBotWord(this.words, random)));
   }
 
   private deliver(out: Outgoing[]): void {

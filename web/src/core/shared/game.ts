@@ -13,9 +13,9 @@
  *
  * Variante « cœurs de mensonge » (option coeurs) : chaque joueur a 1 à 3 cœurs selon
  * la longueur du mot. Quand l'adversaire demande une lettre, le propriétaire du mot
- * répond lui-même tant qu'il lui reste des cœurs : mentir (dire « non » alors que la
- * lettre y est) coûte un cœur ; dire la vérité ne coûte rien. Sans cœur, la réponse
- * est automatique et vraie. Une lettre ratée peut être redemandée : si elle se révèle,
+ * répond toujours lui-même : mentir (dire « non » alors que la lettre y est) coûte un
+ * cœur ; dire la vérité ne coûte rien. Sans cœur, il ne peut plus que dire la vérité,
+ * mais la question lui est quand même posée : l'autre ne sait pas s'il reste des cœurs. Une lettre ratée peut être redemandée : si elle se révèle,
  * le mensonge est démasqué. Les mensonges sont dévoilés à la fin.
  */
 import { normalize, type Dictionary } from '@devine-mon-mot/dict';
@@ -63,6 +63,8 @@ export interface PlayerState {
 export interface GameOptions {
   /** Variante « cœurs de mensonge ». */
   coeurs?: boolean;
+  /** « 100 % français » : les mots d'origine anglaise sont refusés. */
+  pur?: boolean;
   code: string;
   n: number;
   dictionary: Dictionary;
@@ -86,6 +88,7 @@ export class Game {
   /** Lettre demandée qui attend la réponse du propriétaire du mot. */
   pending: { asker: string; letter: string; seq: number } | null = null;
   private readonly dictionary: Dictionary;
+  private readonly pur: boolean;
   private readonly random: Random;
   private readonly now: () => number;
 
@@ -93,6 +96,7 @@ export class Game {
     this.code = options.code;
     this.n = options.n;
     this.dictionary = options.dictionary;
+    this.pur = options.pur ?? false;
     this.random = options.random;
     this.now = options.now ?? Date.now;
     this.createdAt = this.now();
@@ -124,7 +128,7 @@ export class Game {
     const me = this.player(id);
     if (!me) return [];
     if (this.phase !== 'choosing' || me.secret) return [this.error(id, 'badState')];
-    const result = this.dictionary.validate(word, this.n);
+    const result = this.dictionary.validate(word, this.n, { pur: this.pur });
     if (!result.ok) {
       const code = result.code === 'invalidLength' ? 'wrongLength' : result.code;
       return [{ to: id, msg: { v: 1, t: 'wordRejected', code } }];
@@ -153,7 +157,7 @@ export class Game {
     if (this.pending) return [this.error(id, 'badState')];
 
     me.lastSeq = seq;
-    if (other.coeurs > 0) {
+    if (this.coeursStart > 0) {
       this.pending = { asker: me.id, letter: target, seq };
       return [
         { to: other.id, msg: { v: 1, t: 'letterAsked', letter: target, coeurs: other.coeurs } },
@@ -224,6 +228,16 @@ export class Game {
       return [...out, ...this.finish(me.id, 'found')];
     }
     return [...out, ...this.passTurn()];
+  }
+
+  /** Temps de réflexion écoulé : le joueur passe son tour (aucune lettre jouée). */
+  pass(id: string, seq: number): Outgoing[] {
+    const check = this.checkMove(id, seq);
+    if (check !== true) return check;
+    if (this.pending) return [this.error(id, 'badState')];
+    const me = this.player(id) as PlayerState;
+    me.lastSeq = seq;
+    return [...this.toBoth(me.id, (by) => ({ v: 1, t: 'timeout', by, seq })), ...this.passTurn()];
   }
 
   /** Le joueur a dépassé le délai de reconnexion : l'autre gagne par forfait. */

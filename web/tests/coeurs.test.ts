@@ -32,7 +32,7 @@ describe('cœurs de mensonge : moteur', () => {
     for (const o of start) expect(parseHostMessage(serialize(o.msg)).ok).toBe(true);
   });
 
-  it('le propriétaire répond : vérité gratuite, mensonge à un cœur, puis réponse automatique', () => {
+  it('le propriétaire répond : vérité gratuite, mensonge à un cœur, puis vérité obligée', () => {
     const { game } = setup();
     // A demande M : B est interrogé, A attend.
     let out = game.guessLetter(A, 'M', 1);
@@ -53,10 +53,14 @@ describe('cœurs de mensonge : moteur', () => {
     game.answerLetter(B, true);
     expect(game.player(B)?.coeurs).toBe(0);
     game.guessLetter(B, 'E', 2); game.answerLetter(A, false);
-    // Troisième fois : B n'a plus de cœur, la réponse est automatique et vraie.
+    // Troisième fois : B n'a plus de cœur. La question lui est quand même posée
+    // (A ne doit pas deviner qu'il n'en reste plus), mais un « non » devient la vérité.
     out = game.guessLetter(A, 'M', 3);
-    expect(to(out, B).some((m) => m.t === 'letterAsked')).toBe(false);
+    expect(to(out, B)).toEqual([{ v: 1, t: 'letterAsked', letter: 'M', coeurs: 0 }]);
+    expect(to(out, A)).toEqual([{ v: 1, t: 'waitingAnswer', letter: 'M' }]);
+    out = game.answerLetter(B, true);
     expect(to(out, A)[0]).toMatchObject({ t: 'letterResult', letter: 'M', positions: [1] });
+    expect(game.player(B)?.lies).toEqual(['M', 'M']);
   });
 
   it('mentir sur une lettre absente ne coûte rien (c’est la vérité)', () => {

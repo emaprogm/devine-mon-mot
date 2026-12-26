@@ -335,3 +335,55 @@ html.android .ecran { padding-top: calc(16px + env(safe-area-inset-top, 0px)); p
 .cases { max-width: 100%; min-width: 0; }
 .case { min-width: 0; }
 .toast { top: calc(env(safe-area-inset-top, 0px) + 68px); }
+
+/* ---------- Version 1.2 (sans maquette Figma : mêmes jetons que le reste) ---------- */
+.avatar.photo { padding: 0; overflow: hidden; }
+.avatar.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.emoji { background: var(--couleur-surfaceMuted); font-family: inherit; }
+.avatar.mini { width: 28px; height: 28px; font-size: 14px; box-shadow: none; }
+.avatar.mini.emoji { font-size: 18px; }
+.avatar.moyen { width: 44px; height: 44px; font-size: 20px; }
+.avatar.moyen.emoji { font-size: 26px; }
+.avatar.geant { width: 112px; height: 112px; font-size: 48px; }
+.avatar.geant.emoji { font-size: 64px; }
+.avatar-bouton { position: relative; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+.avatar-bouton .crayon { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--couleur-surface); color: var(--couleur-ink); border: var(--trait-epaisseur) solid var(--couleur-border); font-size: 13px; }
+.grille-avatars { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
+.choix-avatar { min-height: 56px; font-size: 30px; border-radius: var(--rayon-touche); background: var(--couleur-surface); cursor: pointer;
+  border: var(--trait-epaisseur) solid var(--couleur-border); }
+.choix-avatar[aria-checked="true"] { border-color: var(--couleur-accent); box-shadow: 0 0 0 3px var(--couleur-accent); }
+
+.menu-reglages { display: flex; flex-direction: column; gap: 8px; }
+.ligne-menu, .bienvenue { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left; cursor: pointer;
+  border-radius: var(--rayon-panneau); background: var(--couleur-surface); color: var(--couleur-ink); border: var(--trait-epaisseur) solid var(--couleur-border); font: inherit; }
+.ligne-menu:active, .bienvenue:active { box-shadow: var(--fx-creux); }
+.ligne-menu .icone { font-size: 24px; width: 32px; text-align: center; flex: none; }
+.ligne-menu .textes, .bienvenue .textes { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ligne-menu .titre, .bienvenue .titre { font-weight: 600; }
+.ligne-menu .detail, .bienvenue .detail { font-size: 13px; color: var(--couleur-muted); overflow-wrap: anywhere; }
+.ligne-menu .fleche { font-size: 26px; color: var(--couleur-muted); flex: none; }
+.invitation { border-style: dashed; }
+
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.carte-theme { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 12px; cursor: pointer; text-align: center; font: inherit;
+  border-radius: var(--rayon-panneau); border: var(--trait-epaisseur) solid var(--couleur-border); background: var(--couleur-surface); color: var(--couleur-ink); }
+.carte-theme .apercu { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; border: 2px solid var(--couleur-border); }
+.carte-theme.light .apercu { background: #ffffff; }
+.carte-theme.dark .apercu { background: #1c1c1e; }
+.carte-theme.auto .apercu { background: linear-gradient(135deg, #ffffff 50%, #1c1c1e 50%); }
+.carte-theme .titre { font-weight: 600; }
+.carte-theme .detail { font-size: 12px; color: var(--couleur-muted); }
+.carte-theme[aria-checked="true"] { border-color: var(--couleur-accent); box-shadow: 0 0 0 3px var(--couleur-accent); }
+
+.resume-partie { margin: 0; font-size: 13px; padding: 6px 10px; border-radius: var(--rayon-touche); background: var(--couleur-surfaceMuted); color: var(--couleur-ink); }
+.minuteur { font-variant-numeric: tabular-nums; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--couleur-surfaceMuted); color: var(--couleur-ink); }
+.minuteur.urgent { background: var(--couleur-err); color: #fff; animation: battement .8s ease-in-out infinite; }
+.petit-rond { min-height: 40px; min-width: 40px; padding: 0 8px; text-decoration: none; font-size: 20px; }
+.compteur-mensonges { font-size: 13px; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .minuteur.urgent { animation: none; } }
+@media (max-width: 420px) {
+  .carte-joueur { padding: 0 8px; gap: 4px; }
+  .carte-joueur .coups { font-size: 12px; white-space: nowrap; }
+  .joueurs .contre { display: none; }
+}

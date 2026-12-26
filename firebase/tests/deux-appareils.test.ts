@@ -5,7 +5,8 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Store, type KV } from '../../web/src/data/store.js';
 import { Cloud } from '../../web/src/sync/cloud.js';
-import { createDuel, DuelSession, joinDuel } from '../../web/src/duel/session.js';
+import { createDuel, DuelSession, joinDuel, readDuel } from '../../web/src/duel/session.js';
+import { Dictionary, type DictFile } from '../../web/src/core/dict/index.js';
 import { initialView, reduce, type GameView } from '../../web/src/state.js';
 
 const config = { apiKey: 'demo-key', authDomain: 'demo-devine-mon-mot.firebaseapp.com', projectId: 'demo-devine-mon-mot', appId: 'demo' };
@@ -221,6 +222,67 @@ describe('duel entre deux appareils', () => {
     expect(va.lies).toEqual({ yours: [], theirs: ['M'] });
     expect(vb.lies).toEqual({ yours: ['M'], theirs: [] });
     expect(vb.myLies).toBe(1);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(cheats).toEqual([]);
+    sa.close(); sb.close(); a.cloud.stop(); b.cloud.stop();
+  });
+
+  it('version 1.2 : options en anglais, avatars, temps écoulé, et plus de mensonge sans cœur', async () => {
+    const en = new Dictionary(JSON.parse(fs.readFileSync(new URL('../../web/public/dict.en.json', import.meta.url), 'utf8')) as DictFile);
+    const a = device('windows'); const b = device('android');
+    await a.cloud.whenReady(); await b.cloud.whenReady();
+    await a.cloud.signUp(`h5-${stamp}@test.fr`, 'motdepasse');
+    await b.cloud.signUp(`i5-${stamp}@test.fr`, 'motdepasse');
+    await until(() => !!a.cloud.user && !!b.cloud.user, 'deux comptes');
+    const code = await createDuel(a.cloud.db, a.cloud.user!.uid, 'Léa', 5, true, { langue: 'en', niveau: 'simples', delai: 60 }, '🦊');
+    expect(await joinDuel(b.cloud.db, code, b.cloud.user!.uid, 'Tom', 'data:image/jpeg;base64,AAAA')).toBe(true);
+    // Celui qui rejoint lit les options avant d'entrer.
+    const g = await readDuel(b.cloud.db, code);
+    expect(g?.options).toEqual({ langue: 'en', niveau: 'simples', delai: 60 });
+    expect(g?.host.avatar).toBe('🦊');
+    expect(g?.guest?.avatar).toBe('data:image/jpeg;base64,AAAA');
+    let va: GameView = initialView('duel', 5); let vb: GameView = initialView('duel', 5);
+    const cheats: string[] = [];
+    const tomLies: string[] = [];
+    const sa = new DuelSession(a.cloud.db, code, a.cloud.user!.uid, en, (m) => {
+      va = reduce(va, m);
+      if (m.t === 'letterAsked') setTimeout(() => sa.send({ v: 1, t: 'answerLetter', lie: false }), 10);
+    }, a.kv, { onCheat: (n) => cheats.push(n) });
+    const sb = new DuelSession(b.cloud.db, code, b.cloud.user!.uid, en, (m) => {
+      vb = reduce(vb, m);
+      // Tom veut mentir à chaque fois : avec 1 seul cœur (5 lettres), seul le premier mensonge passe.
+      if (m.t === 'letterAsked') { tomLies.push(`${m.letter}:${m.coeurs}`); setTimeout(() => sb.send({ v: 1, t: 'answerLetter', lie: true }), 10); }
+    }, b.kv, { onCheat: (n) => cheats.push(n) });
+    sb.send({ v: 1, t: 'setWord', word: 'snack' });
+    sa.send({ v: 1, t: 'setWord', word: 'fleur' });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(va.wordError).toMatch(/n'existe pas/);
+    sa.send({ v: 1, t: 'setWord', word: 'house' });
+    await until(() => va.phase === 'playing' && vb.phase === 'playing', 'partie commencée');
+    // Celui dont c'est le tour laisse passer son temps.
+    const [s1, v1, v2] = va.yourTurn ? [sa, () => va, () => vb] as const : [sb, () => vb, () => va] as const;
+    s1.send({ v: 1, t: 'pass', seq: 0 });
+    await until(() => !v1().yourTurn && v2().yourTurn, 'tour passé');
+    expect(v1().announce).toMatch(/Temps écoulé : tu passes ton tour/);
+    expect(v2().announce).toMatch(/passe son tour/);
+    const planA = ['S', 'S', 'N', 'A', 'C', 'K'];
+    const planB = ['Z', 'W', 'Q', 'J', 'X', 'Y', 'V'];
+    for (let i = 0; i < 60 && (va.phase !== 'finished' || vb.phase !== 'finished'); i++) {
+      for (const [s, v, plan] of [[sa, () => va, planA], [sb, () => vb, planB]] as const) {
+        if (v().phase === 'playing' && v().yourTurn && !v().waiting && plan.length) {
+          const L = plan.shift()!;
+          const moves = v().me.moves;
+          s.send({ v: 1, t: 'guessLetter', letter: L, seq: 0 });
+          await until(() => v().me.moves > moves || v().phase === 'finished', 'coup résolu');
+        }
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    await until(() => !!va.lies && !!vb.lies, 'mensonges dévoilés');
+    // Le second S a été demandé avec 0 cœur : la question est posée, mais la vérité part.
+    expect(tomLies.slice(0, 2)).toEqual(['S:1', 'S:0']);
+    expect(vb.lies).toEqual({ yours: ['S'], theirs: [] });
+    expect(va.end?.winner).toBe('you');
     await new Promise((r) => setTimeout(r, 500));
     expect(cheats).toEqual([]);
     sa.close(); sb.close(); a.cloud.stop(); b.cloud.stop();
