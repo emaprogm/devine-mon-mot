@@ -59,3 +59,9 @@ Auto-évaluation du test (ce qui n'allait pas → ce qui a changé) :
 - Tests : 93 (jeu), 13 (Firebase, dont un duel en anglais avec temps écoulé et mensonge refusé sans cœur), parcours navigateur de 23 étapes, 144 captures (4 styles × clair/sombre × 360/1280) sans débordement ni erreur.
 - Rien à changer dans les règles de sécurité Firebase.
 
+
+## 1.2.1 — 26/12/2026 — évaluation du design sur téléphones
+- Testé sur 3 téléphones simulés (320, 412 et 384 px de large), en Papier clair, Papier sombre et Plat sombre : 20 écrans chacun, captures et contrôles automatiques (débordement, textes coupés, taille des boutons).
+- Petits téléphones : les titres longs (« Sons, musique et voix », « Créer une partie ») passent sur deux lignes au lieu d'être coupés ; les prénoms ne sont plus coupés dans les cartes joueur (le nombre de coups est masqué sous 360 px).
+- Interrupteurs : zone de toucher agrandie.
+- Fin de partie : « Ton mot » montre toujours ton mot en entier (avant : des cases vides quand tu gagnais).

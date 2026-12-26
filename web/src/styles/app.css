@@ -387,3 +387,16 @@ html.android .ecran { padding-top: calc(16px + env(safe-area-inset-top, 0px)); p
   .carte-joueur .coups { font-size: 12px; white-space: nowrap; }
   .joueurs .contre { display: none; }
 }
+
+/* Évaluation du design 1.2 : petits téléphones (320–400 px). */
+@media (max-width: 480px) {
+  .entete .t-titre { font-size: clamp(15px, 4.6vw, 20px); white-space: normal; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .entete .btn { padding: 0 12px; }
+}
+@media (max-width: 360px) {
+  .carte-joueur .coups { display: none; }
+  .carte-joueur .nom { font-size: 14px; }
+}
+/* Interrupteurs : zone de toucher agrandie (44 px) sans changer leur dessin. */
+.inter { position: relative; }
+.inter::after { content: ''; position: absolute; inset: -6px -4px; }

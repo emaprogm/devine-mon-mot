@@ -20,7 +20,7 @@ import type { Cloud, SyncState } from './sync/cloud.js';
 import type { DuelSession } from './duel/session.js';
 import type { AdminStats } from './sync/admin.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 
 type Route = 'E1' | 'E2' | 'R1' | 'D1' | 'D2' | 'D3' | 'J' | 'J4' | 'A1' | 'A2' | 'A3' | 'S1' | 'ADM' | 'C1' | 'A2S' | 'A2T' | 'A2O' | 'A2R' | 'A2B' | 'S2';
 
@@ -722,7 +722,6 @@ function J3(): HTMLElement {
   const opp = v.opponent ?? t('robot.name');
   const won = end.winner === 'you';
   const text = won ? (end.reason === 'found' ? t('result.win') : end.reason === 'forfeit' ? t('result.forfeit', { name: opp }) : t('result.left', { name: opp })) : end.reason === 'left' ? t('result.youLeft') : t('result.lose', { name: opp });
-  const mine = v.them.revealed;
   return screen({ title: 'Fin de partie', back: { text: 'Menu', onClick: home }, pc: { text: 'Menu', onClick: home } },
     h('main', { class: 'contenu', style: 'gap:14px' },
       h('div', { class: 'col', style: 'align-items:center;gap:14px;--fb:560px;width:100%' },
@@ -730,7 +729,7 @@ function J3(): HTMLElement {
         cheatBy ? bandeau('erreur', `Les réponses de ${cheatBy} ne correspondent pas à son mot : cette partie n’est pas valable et ne compte pas.`) : null,
         h('div', { class: 'panneau centre', style: 'width:100%;gap:8px' }, h('p', { class: 't-libelle' }, t('result.theirWord')), cases([...end.opponentWord.toUpperCase()], 'L', 'g8-pc')),
         h('div', { class: 'panneau discret plat centre', style: 'width:100%;gap:8px' }, h('p', { class: 't-libelle' }, t('result.yourWord')),
-          cases(won ? mine : [...end.yourWord.toUpperCase()], 'S'))),
+          cases([...end.yourWord.toUpperCase()], 'S'))),
       h('div', { class: 'col remplit', style: 'gap:12px;--fb:320px;width:100%' },
         v.lies ? liesPanel(v.lies, opp) : null,
         h('div', { class: 'tuiles pc-col' }, tuile(String(end.yourMoves), 'coups (toi)'), tuile(String(end.opponentMoves), `coups (${opp})`), tuile(formatDurationShort(end.durationMs), 'durée')),
