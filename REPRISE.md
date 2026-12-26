@@ -59,6 +59,6 @@
 - Temps écoulé : message client `pass`, message hôte `timeout`. En duel, c'est un coup « mot » d'une seule lettre (`PASSE = 'Z'`), ce qui passe les règles de sécurité sans les changer. Le compte à rebours est tenu par l'appli du joueur concerné.
 - Cœurs : la question est posée même sans cœur (`letterAsked` avec `coeurs: 0`).
 
-## État : version 1.2.0 (la 1.1.0 ci-dessous reste valable)
-Non vérifié faute d'outils ici (pas de Windows, Android bloqué par le réseau) : la fabrication réelle du .exe et de l'.apk, le retour Android et les marges d'écran dans l'appli, l'export de sauvegarde sur Android, la retouche de signature sur le vrai fichier Gradle.
+## État : version 1.2.1 (vue d’ensemble : ETAT_DU_PROJET.md)
+Fabrication : le .exe et l’APK sont fabriqués par GitHub Actions (`applis.yml`) depuis la 1.1.0 et publiés dans Releases. Non vérifié : la 1.2 sur de vrais téléphones, l’export de sauvegarde sur Android.
 Pistes : scan du QR par la caméra ; notifications quand l'ami a joué ; signature pour le Play Store.
