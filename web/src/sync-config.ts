@@ -14,4 +14,11 @@
  * qui protègent les données. Ne jamais mettre ici une vraie clé secrète.
  */
 export interface SyncConfig { apiKey: string; authDomain: string; projectId: string; appId: string; storageBucket?: string; messagingSenderId?: string }
-export const syncConfig: SyncConfig | null = null;
+export const syncConfig: SyncConfig | null = {
+  apiKey: 'AIzaSyCCYDMgwbzg2gGfhF6qUzce-rZmaQ4OIzI',
+  authDomain: 'devine-mon-mot-app.firebaseapp.com',
+  projectId: 'devine-mon-mot-app',
+  storageBucket: 'devine-mon-mot-app.firebasestorage.app',
+  messagingSenderId: '548291768955',
+  appId: '1:548291768955:web:c460972a95ab8d02e5a8de',
+};
