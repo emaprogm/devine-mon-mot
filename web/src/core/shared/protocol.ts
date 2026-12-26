@@ -21,6 +21,11 @@ export const MAX_WORD_LENGTH = 10;
 export const MAX_NAME_LENGTH = 20;
 export const MAX_SEQ = 10_000;
 
+/** Cœurs de mensonge selon la longueur du mot : 4–5 lettres → 1, 6 → 2, 7 et plus → 3. */
+export function coeursPour(n: number): number {
+  return n <= 5 ? 1 : n === 6 ? 2 : 3;
+}
+
 /** Qui a fait un coup ou gagné, vu par le destinataire du message. */
 export type Side = 'you' | 'opponent';
 
@@ -113,6 +118,12 @@ export interface PingMsg {
   v: 1;
   t: 'ping';
 }
+/** Cœurs de mensonge : réponse du propriétaire du mot à une lettre demandée (lie = mentir). */
+export interface AnswerLetterMsg {
+  v: 1;
+  t: 'answerLetter';
+  lie: boolean;
+}
 
 export type ClientMessage =
   | CreateMsg
@@ -123,7 +134,8 @@ export type ClientMessage =
   | GuessWordMsg
   | RematchMsg
   | LeaveMsg
-  | PingMsg;
+  | PingMsg
+  | AnswerLetterMsg;
 
 // ---------------------------------------------------------------------------
 // Messages de l'hôte vers le client
@@ -254,6 +266,32 @@ export interface StateMsg {
   /** Prochain numéro d'ordre attendu pour mes coups. */
   nextSeq: number;
 }
+/** Cœurs de mensonge : nombre de cœurs de chaque joueur pour cette manche (envoyé après "start"). */
+export interface CoeursMsg {
+  v: 1;
+  t: 'coeurs';
+  each: number;
+}
+/** Cœurs de mensonge : l'adversaire demande une lettre ; à toi de répondre (coeurs = cœurs restants). */
+export interface LetterAskedMsg {
+  v: 1;
+  t: 'letterAsked';
+  letter: string;
+  coeurs: number;
+}
+/** Cœurs de mensonge : ta lettre attend la réponse de l'adversaire. */
+export interface WaitingAnswerMsg {
+  v: 1;
+  t: 'waitingAnswer';
+  letter: string;
+}
+/** Cœurs de mensonge : les mensonges de la manche, révélés après "end". */
+export interface MensongesMsg {
+  v: 1;
+  t: 'mensonges';
+  yours: string[];
+  theirs: string[];
+}
 export interface ErrorMsg {
   v: 1;
   t: 'error';
@@ -281,7 +319,11 @@ export type HostMessage =
   | RematchRequestedMsg
   | StateMsg
   | ErrorMsg
-  | PongMsg;
+  | PongMsg
+  | CoeursMsg
+  | LetterAskedMsg
+  | WaitingAnswerMsg
+  | MensongesMsg;
 
 export type Message = ClientMessage | HostMessage;
 export type MessageType = Message['t'];

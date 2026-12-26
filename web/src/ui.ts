@@ -20,12 +20,13 @@ export function cases(letters: (string | null)[], size: 'L' | 'S' = 'L', extra =
 }
 
 /** touche_lettre : libre | trouvée | ratée | désactivée. */
-export function touche(letter: string, state: 'libre' | 'trouvee' | 'ratee' | 'desactivee', onClick?: Fn) {
-  const label = state === 'trouvee' ? `${letter}, trouvée` : state === 'ratee' ? `${letter}, ratée` : letter;
+export function touche(letter: string, state: 'libre' | 'trouvee' | 'ratee' | 'desactivee' | 'doute', onClick?: Fn) {
+  const label = state === 'trouvee' ? `${letter}, trouvée` : state === 'ratee' ? `${letter}, ratée` : state === 'doute' ? `${letter}, ratée : la redemander` : letter;
+  const active = state === 'libre' || state === 'doute';
   return h('button', {
-    class: `touche ${state}`, type: 'button', 'aria-label': label, disabled: state !== 'libre',
-    onclick: state === 'libre' && onClick ? onClick : undefined,
-  }, h('span', {}, letter), state === 'trouvee' ? h('small', { 'aria-hidden': 'true' }, '✓') : state === 'ratee' ? h('small', { 'aria-hidden': 'true' }, '✗') : null);
+    class: `touche ${state === 'doute' ? 'ratee doute' : state}`, type: 'button', 'aria-label': label, disabled: !active,
+    onclick: active && onClick ? onClick : undefined,
+  }, h('span', {}, letter), state === 'trouvee' ? h('small', { 'aria-hidden': 'true' }, '✓') : state === 'ratee' ? h('small', { 'aria-hidden': 'true' }, '✗') : state === 'doute' ? h('small', { 'aria-hidden': 'true' }, '?') : null);
 }
 
 /** btn : principal | secondaire | discret ; normal | appuyé (CSS :active) | désactivé. */
@@ -71,8 +72,8 @@ export function options<T extends string | number>(label: string, list: { value:
 }
 
 /** interrupteur : Actif = oui | non, avec son libellé. */
-export const reglage = (label: string, on: boolean, onToggle: (v: boolean) => void) =>
-  h('div', { class: 'reglage' }, h('span', { class: 'nom', id: `rg-${label}` }, label), h('span', { class: 'etat', 'aria-hidden': 'true' }, on ? 'Activés' : 'Désactivés'),
+export const reglage = (label: string, on: boolean, onToggle: (v: boolean) => void, textes: [string, string] = ['Activés', 'Désactivés']) =>
+  h('div', { class: 'reglage' }, h('span', { class: 'nom', id: `rg-${label}` }, label), h('span', { class: 'etat', 'aria-hidden': 'true' }, on ? textes[0] : textes[1]),
     h('button', { class: 'inter', type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-labelledby': `rg-${label}`, onclick: () => onToggle(!on) },
       h('i', { 'aria-hidden': 'true' }, on ? '✓' : '')));
 

@@ -68,6 +68,8 @@ const isPositions: Check = (v) =>
   v.every(isInt(1, MAX_WORD_LENGTH)) &&
   v.every((p: number, i) => i === 0 || p > (v[i - 1] as number));
 
+const isLetters: Check = (v) => Array.isArray(v) && v.length <= 3 && v.every(isLetter);
+
 const isBoard: Check = (v) => {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const b = v as Record<string, unknown>;
@@ -97,6 +99,7 @@ const CLIENT_SCHEMAS = {
   rematch: {},
   leave: {},
   ping: {},
+  answerLetter: { lie: isBool },
 } satisfies Record<ClientMessage['t'], Record<string, Check>>;
 
 const HOST_SCHEMAS = {
@@ -135,6 +138,10 @@ const HOST_SCHEMAS = {
   },
   error: { code: isOneOf(ERROR_CODES) },
   pong: {},
+  coeurs: { each: isInt(0, 3) },
+  letterAsked: { letter: isLetter, coeurs: isInt(0, 3) },
+  waitingAnswer: { letter: isLetter },
+  mensonges: { yours: isLetters, theirs: isLetters },
 } satisfies Record<HostMessage['t'], Record<string, Check>>;
 
 const SCHEMAS: Record<string, Record<string, Check>> = { ...CLIENT_SCHEMAS, ...HOST_SCHEMAS };

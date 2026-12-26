@@ -26,7 +26,7 @@ export type Theme = 'auto' | 'light' | 'dark';
 export type Level = 'easy' | 'medium' | 'hard';
 
 export interface Profil { name: string }
-export interface Reglages { style: StyleName; theme: Theme; level: Level; sounds: boolean; vibrations: boolean; n: number }
+export interface Reglages { style: StyleName; theme: Theme; level: Level; sounds: boolean; vibrations: boolean; n: number; voix: boolean; musique: boolean; coeurs: boolean }
 export interface Partie {
   mode: 'robot' | 'duel';
   opponent: string;
@@ -43,7 +43,7 @@ export interface Partie {
 }
 
 export const STYLES: StyleName[] = ['papier', 'bois', 'plat', 'pate'];
-export const DEFAULT_REGLAGES: Reglages = { style: 'papier', theme: 'auto', level: 'medium', sounds: true, vibrations: true, n: 6 };
+export const DEFAULT_REGLAGES: Reglages = { style: 'papier', theme: 'auto', level: 'medium', sounds: true, vibrations: true, n: 6, voix: true, musique: true, coeurs: true };
 
 /** Petit stockage clé-valeur, remplaçable dans les tests. */
 export interface KV { get(k: string): string | null; set(k: string, v: string): void; remove(k: string): void; keys(): string[] }

@@ -4,6 +4,7 @@
  * une seule interface pour les deux.
  */
 import type { EndMsg, ErrorCode, HostMessage, WordRejectCode } from '@devine-mon-mot/shared';
+import { normalize } from '@devine-mon-mot/dict';
 import { t } from './i18n.js';
 
 export type Mode = 'robot' | 'duel';
@@ -44,7 +45,24 @@ export interface GameView {
   sending: boolean;
   /** Secondes restantes pour retrouver la connexion au serveur, ou null si elle va bien. */
   reconnecting: number | null;
+  /** Cœurs de mensonge de chaque joueur au début (0 = variante désactivée). */
+  coeurs: number;
+  /** Mes mensonges déjà utilisés dans la manche. */
+  myLies: number;
+  /** L'adversaire me demande cette lettre : à moi de répondre. */
+  question: { letter: string; coeurs: number } | null;
+  /** Ma lettre attend la réponse de l'adversaire. */
+  waiting: string | null;
+  /** Dernier mensonge démasqué : par moi (« theirs ») ou par l'adversaire (« mine »). */
+  exposed: { letter: string; who: 'theirs' | 'mine' } | null;
+  /** Mensonges révélés à la fin. */
+  lies: { yours: string[]; theirs: string[] } | null;
+  /** L'adversaire est tout près de trouver mon mot. */
+  hot: boolean;
 }
+
+/** Cases encore cachées en dessous desquelles on prévient « ça devient chaud ». */
+export const hotThreshold = (n: number): number => (n <= 5 ? 1 : 2);
 
 const emptyBoard = (n: number): Board => ({
   revealed: Array<string | null>(n).fill(null),
@@ -75,6 +93,13 @@ export function initialView(mode: Mode, n: number): GameView {
     opponentAway: null,
     sending: false,
     reconnecting: null,
+    coeurs: 0,
+    myLies: 0,
+    question: null,
+    waiting: null,
+    exposed: null,
+    lies: null,
+    hot: false,
   };
 }
 
@@ -117,6 +142,13 @@ export function reduce(v: GameView, msg: HostMessage): GameView {
         yourTurn: msg.yourTurn,
         me: emptyBoard(v.n),
         them: emptyBoard(v.n),
+        coeurs: 0,
+        myLies: 0,
+        question: null,
+        waiting: null,
+        exposed: null,
+        lies: null,
+        hot: false,
         announce: msg.yourTurn ? t('play.yourTurn') : t('play.theirTurn', { name: name(v) }),
       };
     case 'letterResult': {
@@ -124,18 +156,27 @@ export function reduce(v: GameView, msg: HostMessage): GameView {
       const board = mine ? v.me : v.them;
       const revealed = [...board.revealed];
       for (const p of msg.positions) revealed[p - 1] = msg.letter;
+      const hit = msg.positions.length > 0;
+      // Une lettre déjà ratée qui se révèle : c'était un mensonge.
+      const exposedNow = hit && board.played.includes(msg.letter);
       const updated: Board = {
         revealed,
-        played: [...board.played, msg.letter],
+        played: board.played.includes(msg.letter) ? board.played : [...board.played, msg.letter],
         moves: board.moves + 1,
       };
-      const hit = msg.positions.length > 0;
-      const announce = mine
+      // Mon mensonge : l'adversaire a demandé une lettre de mon mot et a reçu « non ».
+      const myLie = !mine && !hit && !!v.myWord && normalize(v.myWord).includes(msg.letter);
+      const hidden = updated.revealed.filter((x) => x === null).length;
+      let announce = mine
         ? t(hit ? 'play.youFound' : 'play.youMissed', { letter: msg.letter })
         : t(hit ? 'play.theyFound' : 'play.theyMissed', { name: name(v), letter: msg.letter });
+      if (exposedNow) announce = mine ? `${name(v)} avait menti : il y a bien un ${msg.letter} !` : `${name(v)} a démasqué ton mensonge sur le ${msg.letter} !`;
       return {
         ...next,
-        ...(mine ? { me: updated, nextSeq: msg.seq + 1 } : { them: updated }),
+        ...(mine ? { me: updated, nextSeq: msg.seq + 1, waiting: null } : { them: updated, question: null }),
+        myLies: v.myLies + (myLie ? 1 : 0),
+        exposed: exposedNow ? { letter: msg.letter, who: mine ? 'theirs' : 'mine' } : null,
+        hot: v.hot || (!mine && hit && hidden > 0 && hidden <= hotThreshold(v.n)),
         announce,
       };
     }
@@ -203,6 +244,12 @@ export function reduce(v: GameView, msg: HostMessage): GameView {
         them: msg.opponentBoard,
         nextSeq: msg.nextSeq,
         end: msg.phase === 'choosing' ? null : v.end,
+        question: null,
+        waiting: null,
+        exposed: null,
+        lies: msg.phase === 'choosing' ? null : v.lies,
+        hot: false,
+        myLies: msg.phase === 'choosing' ? 0 : v.myLies,
         opponentReady: false,
         rematchAsked: false,
         rematchSent: false,
@@ -218,6 +265,14 @@ export function reduce(v: GameView, msg: HostMessage): GameView {
     }
     case 'pong':
       return v;
+    case 'coeurs':
+      return { ...next, coeurs: msg.each, myLies: 0 };
+    case 'letterAsked':
+      return { ...next, question: { letter: msg.letter, coeurs: msg.coeurs }, announce: `${name(v)} demande s’il y a un ${msg.letter} dans ton mot.` };
+    case 'waitingAnswer':
+      return { ...next, waiting: msg.letter, sending: false, announce: `${name(v)} réfléchit à sa réponse…` };
+    case 'mensonges':
+      return { ...next, lies: { yours: msg.yours, theirs: msg.theirs } };
   }
 }
 

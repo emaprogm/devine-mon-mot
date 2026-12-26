@@ -15,7 +15,8 @@
 ## Commandes (dans `web/`)
 - `npm install` (le fichier `.npmrc` contient `legacy-peer-deps=true`, nécessaire).
 - `npm run dev` : version de travail ; `npm run build` : vérification des types + construction dans `dist/`.
-- `npm test` : 76 tests (62 de l'original, 9 données et sauvegarde, 5 logique du duel).
+- `npm test` : 86 tests (62 de l'original, 9 données et sauvegarde, 5 logique du duel, 10 cœurs de mensonge).
+- `node scripts/captures-coeurs.mjs <dossier>` : captures des écrans des cœurs (4 styles, clair et sombre, téléphone et PC).
 - `npx vite build --mode emulateur --outDir dist-emu` : version branchée aux émulateurs Firebase (servie par `npx vite preview --outDir dist-emu --port 4174`).
 - `node scripts/parcours.mjs` : parcours complet dans Chromium (serveur d'aperçu lancé sur 4173).
 - `node scripts/captures.mjs <dossier> 360,412,1280 light,dark papier,bois,plat,pate` : captures et détection de débordement.
@@ -45,6 +46,12 @@
 ## Défauts vus dans l'original (notés, pas corrigés)
 - Aucun défaut de code relevé. Dans le dossier d'origine sur le PC, `git status` montre `.github/workflows/ci.yml` supprimé : c'était déjà le cas avant ce travail, rien n'a été touché.
 
-## État : version 1.0.0
+## Cœurs de mensonge (1.1)
+- Moteur (`core/shared/game.ts`, option `coeurs`) : `guessLetter` envoie `letterAsked` au propriétaire tant qu'il a des cœurs, puis `answerLetter(lie)` résout. Seul mensonge possible : « non » à une lettre présente. Messages ajoutés au protocole : `coeurs`, `letterAsked`, `waitingAnswer`, `mensonges`, `answerLetter` (les messages d'origine ne changent pas).
+- Robot : `botWantsToLie`, `reaskLetter`, `chooseBotMoveWithLies` dans `bot.ts`.
+- Duel : `GameDoc.coeurs`, `liesOf`, `verify(…, coeurs)` dans `duel/logic.ts`. Les règles Firestore n'ont pas changé.
+- Ambiance : `src/ambiance.ts` (voix par la synthèse vocale de l'appareil ; absente dans l'appli Android, car sa WebView ne la fournit pas ; présente dans Chrome Android, iPhone, Windows).
+
+## État : version 1.1.0
 Non vérifié faute d'outils ici (pas de Windows, Android bloqué par le réseau) : la fabrication réelle du .exe et de l'.apk, le retour Android et les marges d'écran dans l'appli, l'export de sauvegarde sur Android, la retouche de signature sur le vrai fichier Gradle.
 Pistes : scan du QR par la caméra ; notifications quand l'ami a joué ; signature pour le Play Store.

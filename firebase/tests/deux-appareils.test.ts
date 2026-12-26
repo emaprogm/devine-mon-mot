@@ -174,4 +174,55 @@ describe('duel entre deux appareils', () => {
     expect(cheats).toEqual(['Tom']);
     sa.close(); sb.close(); a.cloud.stop(); b.cloud.stop();
   });
+
+  it('cœurs de mensonge : on ment, on se fait démasquer, et ce n’est pas compté comme triche', async () => {
+    const dictionary = loadDictionary();
+    const a = device('windows'); const b = device('android');
+    await a.cloud.whenReady(); await b.cloud.whenReady();
+    await a.cloud.signUp(`h4-${stamp}@test.fr`, 'motdepasse');
+    await b.cloud.signUp(`i4-${stamp}@test.fr`, 'motdepasse');
+    await until(() => !!a.cloud.user && !!b.cloud.user, 'deux comptes');
+    let va: GameView = initialView('duel', 6); let vb: GameView = initialView('duel', 6);
+    const cheats: string[] = [];
+    let bLied = false;
+    const code = await createDuel(a.cloud.db, a.cloud.user!.uid, 'Léa', 6, true);
+    let sa: DuelSession; let sb: DuelSession;
+    sa = new DuelSession(a.cloud.db, code, a.cloud.user!.uid, dictionary, (m) => {
+      va = reduce(va, m);
+      if (m.t === 'letterAsked') setTimeout(() => sa.send({ v: 1, t: 'answerLetter', lie: false }), 10);
+    }, a.kv, { onCheat: (n) => cheats.push(n) });
+    await joinDuel(b.cloud.db, code, b.cloud.user!.uid, 'Tom');
+    sb = new DuelSession(b.cloud.db, code, b.cloud.user!.uid, dictionary, (m) => {
+      vb = reduce(vb, m);
+      // Tom ment une fois, sur le M.
+      if (m.t === 'letterAsked') { const lie = m.letter === 'M' && !bLied; if (lie) bLied = true; setTimeout(() => sb.send({ v: 1, t: 'answerLetter', lie }), 10); }
+    }, b.kv, { onCheat: (n) => cheats.push(n) });
+    sa.send({ v: 1, t: 'setWord', word: 'ballon' }); sb.send({ v: 1, t: 'setWord', word: 'maison' });
+    await until(() => va.phase === 'playing' && vb.phase === 'playing', 'partie commencée');
+    await until(() => va.coeurs === 2 && vb.coeurs === 2, 'cœurs annoncés');
+    const planA = ['M', 'M', 'A', 'I', 'S', 'O', 'N'];
+    const planB = ['Z', 'W', 'K', 'Y', 'X', 'J', 'Q', 'H'];
+    let exposed = false;
+    for (let i = 0; i < 60 && (va.phase !== 'finished' || vb.phase !== 'finished'); i++) {
+      for (const [s, v, plan] of [[sa, () => va, planA], [sb, () => vb, planB]] as const) {
+        if (v().phase === 'playing' && v().yourTurn && !v().waiting && plan.length) {
+          const L = plan.shift()!;
+          const moves = v().me.moves;
+          s.send({ v: 1, t: 'guessLetter', letter: L, seq: 0 });
+          await until(() => v().me.moves > moves || v().phase === 'finished', 'coup résolu');
+          if (va.exposed?.who === 'theirs') exposed = true;
+        }
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    await until(() => !!va.lies && !!vb.lies, 'mensonges dévoilés');
+    expect(bLied).toBe(true);
+    expect(exposed).toBe(true);
+    expect(va.lies).toEqual({ yours: [], theirs: ['M'] });
+    expect(vb.lies).toEqual({ yours: ['M'], theirs: [] });
+    expect(vb.myLies).toBe(1);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(cheats).toEqual([]);
+    sa.close(); sb.close(); a.cloud.stop(); b.cloud.stop();
+  });
 });

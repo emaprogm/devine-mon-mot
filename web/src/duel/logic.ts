@@ -8,7 +8,8 @@
  * les messages du protocole d'origine (ceux que l'écran sait déjà afficher) et les
  * actions que cette appli doit écrire. Aucun accès réseau ici.
  */
-import type { EndReason, HostMessage } from '@devine-mon-mot/shared';
+import { normalize } from '@devine-mon-mot/dict';
+import { coeursPour, type EndReason, type HostMessage } from '@devine-mon-mot/shared';
 
 export type Role = 'host' | 'guest';
 export const other = (r: Role): Role => (r === 'host' ? 'guest' : 'host');
@@ -43,6 +44,8 @@ export interface GameDoc {
   reason: EndReason | null;
   createdAt: number;
   updatedAt: number;
+  /** Variante cœurs de mensonge (choisie par le créateur). */
+  coeurs?: boolean;
 }
 
 export type CoupResult = { positions: number[] } | { correct: boolean };
@@ -73,6 +76,18 @@ export interface Replay {
   pending: Coup | null;
   nextIdx: number;
   myTurn: boolean;
+  /** Cœurs de mensonge : coup de l'autre qui attend MA réponse (vérité ou mensonge). */
+  ask: Coup | null;
+}
+
+/** Lettres sur lesquelles `liar` a menti : réponse « non » alors que la lettre est dans son mot. */
+export function liesOf(word: string, coups: Coup[], liar: Role): string[] {
+  const out: string[] = [];
+  for (const c of coups) {
+    if (c.by === liar || c.kind !== 'letter' || !c.result || !('positions' in c.result)) continue;
+    if (c.result.positions.length === 0 && word.includes(c.value)) out.push(c.value);
+  }
+  return out;
 }
 
 /** Réponse honnête à un coup, à partir de mon mot (forme normalisée, A à Z). */
@@ -112,7 +127,9 @@ export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret 
   } else {
     add('arrivee', { v: 1, t: 'joined', code: g.code, playerId: g.guest?.uid ?? '', n: g.n, opponent: g.host.name });
   }
-  if (!theirs) return { messages: msgs, actions, pending: null, nextIdx: 1, myTurn: false };
+  if (!theirs) return { messages: msgs, actions, pending: null, nextIdx: 1, myTurn: false, ask: null };
+  let ask: Coup | null = null;
+  const coeurs = g.coeurs ? coeursPour(g.n) : 0;
 
   if (round > 0) {
     const empty = { revealed: new Array<string | null>(g.n).fill(null), played: [], moves: 0 };
@@ -131,6 +148,7 @@ export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret 
   if (g.status === 'playing' || (g.status === 'finished' && g.premier)) {
     if (g.premier) {
       add(`debut${round}`, { v: 1, t: 'start', yourTurn: g.premier === me });
+      if (coeurs) add(`coeurs${round}`, { v: 1, t: 'coeurs', each: coeurs });
       turn = g.premier;
     }
     for (const c of coups) {
@@ -145,9 +163,18 @@ export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret 
     }
     // Un coup de l'autre attend ma réponse : je réponds avec mon mot.
     if (pending && pending.by === them && secret?.round === round && g.status === 'playing') {
-      const result = answer(secret.normalized, pending.kind, pending.value);
-      const finish = allFound(g.n, [...coups.filter((c) => c.result && c.idx < pending!.idx), { ...pending, result }], them);
-      actions.push({ t: 'resolve', coup: pending, result, finish });
+      const left = coeurs - liesOf(secret.normalized, coups, me).length;
+      if (left > 0 && pending.kind === 'letter') {
+        // Cœurs de mensonge : c'est le joueur qui choisit sa réponse.
+        ask = pending;
+        add(`q${round}-${pending.idx}`, { v: 1, t: 'letterAsked', letter: pending.value, coeurs: left });
+      } else {
+        const result = answer(secret.normalized, pending.kind, pending.value);
+        actions.push({ t: 'resolve', coup: pending, result, finish: finishes(g.n, coups, pending, result, them) });
+      }
+    }
+    if (pending && pending.by === me && coeurs && pending.kind === 'letter' && g.status === 'playing') {
+      add(`w${round}-${pending.idx}`, { v: 1, t: 'waitingAnswer', letter: pending.value });
     }
   }
 
@@ -163,21 +190,34 @@ export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret 
         yourMoves: count(me), opponentMoves: count(them),
         durationMs: Math.max(0, (g.endedAt ?? 0) - (g.startedAt ?? g.endedAt ?? 0)),
       });
+      if (coeurs && theirWord && secret?.round === round) {
+        add(`mensonges${round}`, { v: 1, t: 'mensonges', yours: liesOf(secret.normalized, coups, me), theirs: liesOf(normalize(theirWord), coups, them) });
+      }
       if (theirs.rematch === round && mine?.rematch !== round) add(`revanche${round}`, { v: 1, t: 'rematchRequested' });
     }
     if (me === 'host' && mine?.rematch === round && theirs.rematch === round) actions.push({ t: 'nextRound' });
   }
 
   const nextIdx = (coups.at(-1)?.idx ?? 0) + 1;
-  return { messages: msgs, actions, pending, nextIdx, myTurn: g.status === 'playing' && !pending && turn === me };
+  return { messages: msgs, actions, pending, nextIdx, myTurn: g.status === 'playing' && !pending && turn === me, ask };
 }
 
+/** Ce coup, avec ce résultat, termine-t-il la manche ? */
+export function finishes(n: number, coups: Coup[], pending: Coup, result: CoupResult, by: Role): boolean {
+  return allFound(n, [...coups.filter((c) => c.result && c.idx < pending.idx), { ...pending, result }], by);
+}
+
+
 /** Vérifie, à la fin, que l'autre a dit vrai : empreinte du mot et chacune de ses réponses. */
-export function verify(theirWordNormalized: string, coups: Coup[], me: Role, round: number): boolean {
+export function verify(theirWordNormalized: string, coups: Coup[], me: Role, round: number, coeurs = 0): boolean {
+  let lies = 0;
   for (const c of coups) {
     if (c.round !== round || c.by !== me || !c.result) continue;
     const honest = answer(theirWordNormalized, c.kind, c.value);
-    if (JSON.stringify(honest) !== JSON.stringify(c.result)) return false;
+    if (JSON.stringify(honest) === JSON.stringify(c.result)) continue;
+    // Seul mensonge permis : « non » à une lettre qui est dans le mot, dans la limite des cœurs.
+    const lie = c.kind === 'letter' && 'positions' in c.result && c.result.positions.length === 0;
+    if (!lie || ++lies > coeurs) return false;
   }
   return true;
 }

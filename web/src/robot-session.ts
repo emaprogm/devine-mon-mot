@@ -9,6 +9,7 @@ import {
   Game,
   RECONNECT_SECONDS,
   botDelayMs,
+  botWantsToLie,
   parseHostMessage,
   pickBotWord,
   serialize,
@@ -59,6 +60,8 @@ export interface LocalOptions {
   delay?: () => number;
   random?: () => number;
   robotName: string;
+  /** Variante cœurs de mensonge. */
+  coeurs?: boolean;
 }
 
 /** Partie contre le robot : le moteur tourne dans la page, aucun réseau n'est utilisé. */
@@ -68,6 +71,8 @@ export class LocalSession implements Session {
   private wordsSent = false;
   private botSeq = 0;
   private wrongWords: string[] = [];
+  /** Combien de fois le robot a demandé chaque lettre (pour redemander avec mesure). */
+  private asked: Record<string, number> = {};
   private timer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
 
@@ -77,6 +82,7 @@ export class LocalSession implements Session {
       n: o.n,
       dictionary: o.dictionary,
       random: o.random ?? Math.random,
+      coeurs: o.coeurs ?? false,
     });
     this.words = o.dictionary.normalizedWords(o.n);
     this.game.addPlayer(ME, 'Moi');
@@ -99,9 +105,12 @@ export class LocalSession implements Session {
       case 'rematch': {
         this.deliver(this.game.rematch(ME));
         this.wrongWords = [];
+        this.asked = {};
         this.deliver(this.game.rematch(BOT));
         return this.botChoosesWord();
       }
+      case 'answerLetter':
+        return this.deliver(this.game.answerLetter(ME, msg.lie));
       case 'leave':
         this.deliver(this.game.leave(ME));
         return this.close();
@@ -123,6 +132,7 @@ export class LocalSession implements Session {
     for (const { to, msg } of out) {
       if (to === ME) this.emit(msg);
       else if ((msg.t === 'start' || msg.t === 'turn') && msg.yourTurn) this.scheduleBot();
+      else if (msg.t === 'letterAsked') this.scheduleAnswer(msg.letter);
     }
   }
 
@@ -135,6 +145,21 @@ export class LocalSession implements Session {
     this.timer = setTimeout(() => void this.botPlays(), delay);
   }
 
+  /** Le robot répond à la lettre demandée : vérité ou mensonge (cœurs de mensonge). */
+  private scheduleAnswer(letter: string): void {
+    const delay = this.o.delay?.() ?? botDelayMs(Math.random);
+    this.timer = setTimeout(() => {
+      const bot = this.game.player(BOT);
+      const human = this.game.player(ME);
+      if (!bot?.secret || !human || this.closed || !this.game.pending) return;
+      const word = bot.secret.normalized;
+      const positions = [...word].filter((c) => c === letter).length;
+      const hiddenAfter = human.revealed.filter((r, i) => r === null && word[i] !== letter).length;
+      const lie = botWantsToLie(this.o.level, positions, hiddenAfter, this.o.random ?? Math.random);
+      this.deliver(this.game.answerLetter(BOT, lie));
+    }, delay);
+  }
+
   private async botPlays(): Promise<void> {
     const me = this.game.player(BOT);
     if (!me || this.closed || this.game.turn !== BOT) return;
@@ -142,11 +167,13 @@ export class LocalSession implements Session {
       level: this.o.level,
       knowledge: { revealed: me.revealed, played: me.played, wrongWords: this.wrongWords },
       ...(!this.wordsSent && { words: this.words }),
+      ...(this.game.coeursStart > 0 && { lies: true, asked: { ...this.asked }, coeurs: this.game.coeursStart }),
     });
     this.wordsSent = true;
     if (this.closed || this.game.turn !== BOT) return;
     this.botSeq++;
     if (move.kind === 'word') this.wrongWords.push(move.word);
+    else this.asked[move.letter] = (this.asked[move.letter] ?? 0) + 1;
     this.deliver(
       move.kind === 'letter'
         ? this.game.guessLetter(BOT, move.letter, this.botSeq)

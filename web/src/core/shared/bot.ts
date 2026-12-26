@@ -126,3 +126,59 @@ function expectedRemaining(candidates: readonly string[], letter: string): numbe
   for (const size of groups.values()) sum += size * size;
   return sum / candidates.length;
 }
+
+// ---------------------------------------------------------------------------
+// Cœurs de mensonge
+// ---------------------------------------------------------------------------
+
+/** Envie de mentir du robot selon le niveau (la lettre est dans son mot, il lui reste un cœur). */
+export const BOT_LIE_RATE: Record<BotLevel, number> = { easy: 0.25, medium: 0.4, hard: 0.55 };
+
+/**
+ * Le robot ment-il sur cette lettre ? Il ment plus volontiers quand la lettre
+ * révélerait plusieurs cases ou qu'il ne lui resterait presque plus rien de caché.
+ */
+export function botWantsToLie(level: BotLevel, positions: number, hiddenAfter: number, random: Random): boolean {
+  if (positions === 0) return false;
+  let rate = BOT_LIE_RATE[level];
+  if (positions >= 2) rate += 0.2;
+  if (hiddenAfter <= 1) rate += 0.25;
+  return random() < Math.min(rate, 0.9);
+}
+
+/**
+ * Lettre ratée à redemander quand plus aucun mot ne colle : celle qui est la plus
+ * présente parmi les mots compatibles avec les seules lettres trouvées, en évitant
+ * celles déjà redemandées souvent. Une lettre refusée plus de `coeurs` + 1 fois est
+ * sûrement absente (l'adversaire n'a pas assez de cœurs pour mentir autant).
+ * null s'il n'y a rien à redemander.
+ */
+export function reaskLetter(words: readonly string[], k: BotKnowledge, asked: Readonly<Record<string, number>> = {}, coeurs = 3): string | null {
+  const missed = k.played.filter((l) => !k.revealed.includes(l) && (asked[l] ?? 1) <= coeurs);
+  if (missed.length === 0) return null;
+  const relaxed = filterCandidates(words, { ...k, played: k.played.filter((l) => k.revealed.includes(l)) });
+  let best: string | null = null;
+  let bestScore = -1;
+  for (const m of missed) {
+    const presence = relaxed.filter((w) => w.includes(m)).length;
+    const score = (presence + 1) / (asked[m] ?? 1);
+    if (score > bestScore) { best = m; bestScore = score; }
+  }
+  return best;
+}
+
+/** Coup du robot quand l'adversaire peut mentir : redemande une lettre si plus rien ne colle. */
+export function chooseBotMoveWithLies(level: BotLevel, k: BotKnowledge, words: readonly string[], random: Random, asked: Readonly<Record<string, number>> = {}, coeurs = 3): BotMove {
+  // Les lettres refusées trop souvent pour être des mensonges comptent comme absentes ; les autres sont douteuses.
+  const candidates = level === 'easy' ? [] : filterCandidates(words, k);
+  const unplayed = [...FRENCH_LETTER_FREQUENCY].filter((l) => !k.played.includes(l));
+  const stuck = unplayed.length === 0 || (level !== 'easy' && candidates.length === 0);
+  if (stuck) {
+    const letter = reaskLetter(words, k, asked, coeurs);
+    if (letter) return { kind: 'letter', letter };
+    // Rien à redemander : on tente le mot le plus probable d'après les lettres trouvées.
+    const relaxed = filterCandidates(words, { ...k, played: k.played.filter((l) => k.revealed.includes(l)) });
+    if (relaxed.length) return { kind: 'word', word: relaxed[randomInt(relaxed.length, random)] as string };
+  }
+  return chooseBotMove(level, k, candidates, random);
+}

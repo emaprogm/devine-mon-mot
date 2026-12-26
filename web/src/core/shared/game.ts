@@ -10,6 +10,13 @@
  *  - le tour passe à l'autre joueur après chaque coup ;
  *  - le premier qui trouve le mot de l'autre gagne ;
  *  - le mot adverse n'est envoyé que dans le message de fin.
+ *
+ * Variante « cœurs de mensonge » (option coeurs) : chaque joueur a 1 à 3 cœurs selon
+ * la longueur du mot. Quand l'adversaire demande une lettre, le propriétaire du mot
+ * répond lui-même tant qu'il lui reste des cœurs : mentir (dire « non » alors que la
+ * lettre y est) coûte un cœur ; dire la vérité ne coûte rien. Sans cœur, la réponse
+ * est automatique et vraie. Une lettre ratée peut être redemandée : si elle se révèle,
+ * le mensonge est démasqué. Les mensonges sont dévoilés à la fin.
  */
 import { normalize, type Dictionary } from '@devine-mon-mot/dict';
 import type {
@@ -22,6 +29,7 @@ import type {
   StateMsg,
 } from './protocol.js';
 import type { Random } from './random.js';
+import { coeursPour } from './protocol.js';
 
 /** Un message à envoyer à un joueur précis. */
 export interface Outgoing {
@@ -46,9 +54,15 @@ export interface PlayerState {
   /** Dernier numéro d'ordre accepté pour ce joueur (idempotence). */
   lastSeq: number;
   wantsRematch: boolean;
+  /** Cœurs de mensonge restants. */
+  coeurs: number;
+  /** Lettres sur lesquelles ce joueur a menti pendant la manche. */
+  lies: string[];
 }
 
 export interface GameOptions {
+  /** Variante « cœurs de mensonge ». */
+  coeurs?: boolean;
   code: string;
   n: number;
   dictionary: Dictionary;
@@ -67,6 +81,10 @@ export class Game {
   winner: string | null = null;
   endReason: EndReason | null = null;
   private startedAt = 0;
+  /** Cœurs de chaque joueur au début d'une manche (0 = variante désactivée). */
+  readonly coeursStart: number;
+  /** Lettre demandée qui attend la réponse du propriétaire du mot. */
+  pending: { asker: string; letter: string; seq: number } | null = null;
   private readonly dictionary: Dictionary;
   private readonly random: Random;
   private readonly now: () => number;
@@ -78,6 +96,7 @@ export class Game {
     this.random = options.random;
     this.now = options.now ?? Date.now;
     this.createdAt = this.now();
+    this.coeursStart = options.coeurs ? coeursPour(options.n) : 0;
   }
 
   /** Ajoute un joueur ; le second fait passer la partie au choix des mots. */
@@ -128,19 +147,44 @@ export class Game {
     const other = this.opponentOf(id) as PlayerState;
     const target = normalize(letter);
     if (!/^[A-Z]$/.test(target)) return [this.error(id, 'badMessage')];
-    if (me.played.includes(target)) return [this.error(id, 'alreadyPlayed')];
+    // Avec les cœurs, une lettre ratée peut être redemandée (elle cachait peut-être un mensonge).
+    const reask = this.coeursStart > 0 && !me.revealed.includes(target);
+    if (me.played.includes(target) && !reask) return [this.error(id, 'alreadyPlayed')];
+    if (this.pending) return [this.error(id, 'badState')];
 
     me.lastSeq = seq;
-    me.moves++;
-    me.played.push(target);
-    const word = (other.secret as Secret).normalized;
-    const positions: number[] = [];
-    for (let i = 0; i < word.length; i++) {
-      if (word[i] === target) {
-        positions.push(i + 1);
-        me.revealed[i] = target;
-      }
+    if (other.coeurs > 0) {
+      this.pending = { asker: me.id, letter: target, seq };
+      return [
+        { to: other.id, msg: { v: 1, t: 'letterAsked', letter: target, coeurs: other.coeurs } },
+        { to: me.id, msg: { v: 1, t: 'waitingAnswer', letter: target } },
+      ];
     }
+    return this.resolveLetter(me, other, target, seq, false);
+  }
+
+  /** Cœurs de mensonge : le propriétaire du mot répond à la lettre demandée. */
+  answerLetter(id: string, lie: boolean): Outgoing[] {
+    const p = this.pending;
+    const owner = this.player(id);
+    if (!p || !owner || owner.id === p.asker || this.phase !== 'playing') return [this.error(id, 'badState')];
+    this.pending = null;
+    return this.resolveLetter(this.player(p.asker) as PlayerState, owner, p.letter, p.seq, lie);
+  }
+
+  private resolveLetter(me: PlayerState, other: PlayerState, target: string, seq: number, lie: boolean): Outgoing[] {
+    me.moves++;
+    if (!me.played.includes(target)) me.played.push(target);
+    const word = (other.secret as Secret).normalized;
+    let positions: number[] = [];
+    for (let i = 0; i < word.length; i++) if (word[i] === target) positions.push(i + 1);
+    // Mentir n'est possible que si la lettre est dans le mot, et coûte un cœur.
+    if (lie && positions.length > 0 && other.coeurs > 0) {
+      other.coeurs--;
+      other.lies.push(target);
+      positions = [];
+    }
+    for (const pos of positions) me.revealed[pos - 1] = target;
     const out = this.toBoth(me.id, (by) => ({
       v: 1,
       t: 'letterResult',
@@ -157,6 +201,7 @@ export class Game {
   guessWord(id: string, word: string, seq: number): Outgoing[] {
     const check = this.checkMove(id, seq);
     if (check !== true) return check;
+    if (this.pending) return [this.error(id, 'badState')];
     const me = this.player(id) as PlayerState;
     const other = this.opponentOf(id) as PlayerState;
     const guess = normalize(word.trim());
@@ -205,8 +250,11 @@ export class Game {
         played: [],
         moves: 0,
         wantsRematch: false,
+        coeurs: this.coeursStart,
+        lies: [],
       });
     }
+    this.pending = null;
     this.phase = 'choosing';
     this.turn = null;
     this.winner = null;
@@ -251,6 +299,8 @@ export class Game {
       moves: 0,
       lastSeq: 0,
       wantsRematch: false,
+      coeurs: this.coeursStart,
+      lies: [],
     };
   }
 
@@ -259,10 +309,12 @@ export class Game {
     this.startedAt = this.now();
     const first = this.players[Math.floor(this.random() * 2)] as PlayerState;
     this.turn = first.id;
-    return this.players.map((p) => ({
+    const out: Outgoing[] = this.players.map((p) => ({
       to: p.id,
       msg: { v: 1, t: 'start', yourTurn: p.id === first.id },
     }));
+    if (this.coeursStart > 0) for (const p of this.players) out.push({ to: p.id, msg: { v: 1, t: 'coeurs', each: this.coeursStart } });
+    return out;
   }
 
   /**
@@ -302,10 +354,11 @@ export class Game {
   private finish(winnerId: string, reason: EndReason): Outgoing[] {
     this.phase = 'finished';
     this.turn = null;
+    this.pending = null;
     this.winner = winnerId;
     this.endReason = reason;
     const durationMs = Math.max(0, this.now() - this.startedAt);
-    return this.players.map((p) => {
+    const out: Outgoing[] = this.players.map((p) => {
       const other = this.opponentOf(p.id) as PlayerState;
       return {
         to: p.id,
@@ -322,6 +375,13 @@ export class Game {
         },
       };
     });
+    if (this.coeursStart > 0) {
+      for (const p of this.players) {
+        const other = this.opponentOf(p.id) as PlayerState;
+        out.push({ to: p.id, msg: { v: 1, t: 'mensonges', yours: [...p.lies], theirs: [...other.lies] } });
+      }
+    }
+    return out;
   }
 
   private toBoth(actorId: string, build: (by: Side) => HostMessage): Outgoing[] {

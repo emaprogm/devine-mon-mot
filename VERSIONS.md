@@ -30,3 +30,15 @@
 - Reprise d'une partie en ligne depuis l'accueil.
 - Guide Firebase pas à pas, LISEZMOI d'installation.
 - Tests : 76 (jeu), 11 (Firebase), parcours en ligne à 3 navigateurs, captures 360 / 412 / PC en clair et sombre.
+
+## 1.1.0 — 26/12/2026 — cœurs de mensonge, voix et ambiance
+- Cœurs de mensonge (option, activée par défaut, contre le robot et en duel) : 1 cœur pour 4–5 lettres, 2 pour 6, 3 pour 7 et plus. Quand l'autre demande une lettre, c'est toi qui réponds ; dire « non » alors que la lettre y est coûte un cœur. Sans cœur, la réponse est automatique et vraie.
+- Une lettre ratée peut être redemandée (touche « ? ») : si elle apparaît, le menteur est démasqué. Tous les mensonges sont dévoilés sur l'écran de fin.
+- Le robot ment aussi (plus souvent en Difficile) et sait redemander une lettre quand plus rien ne colle.
+- En duel, l'anti-triche accepte les mensonges permis (dans la limite des cœurs) et refuse tout le reste.
+- Annonces animées avec emoji : lettre trouvée, mensonge réussi, mensonge démasqué, « Ça devient chaud ! » quand l'autre est tout près de ton mot.
+- Voix (synthèse vocale de l'appareil) : « Robot demande s'il y a un A dans ton mot », « Il répond non », « Bien joué… ». Réglage Voix.
+- Musique de fond douce, générée sur place, qui accélère quand ça chauffe. Réglage Musique de fond.
+- Nouveaux bruitages ; vibration à la question sur Android. Animations coupées si l'appareil demande moins de mouvement.
+- Règles : nouvelle partie « Les cœurs de mensonge ».
+- Le QR d'une partie ouvre la version web directement sur « Rejoindre », code rempli.

@@ -14,10 +14,15 @@ async function playOne(page) {
   await page.waitForSelector('.propositions .btn');
   await page.locator('.propositions .btn').first().click();
   await page.waitForSelector('.jeu', { timeout: 15000 });
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 400; i++) {
     if (await page.locator('text=Revanche').count()) break;
+    // Cœurs de mensonge : on répond toujours la vérité (premier bouton).
+    const q = page.locator('.voile.question .btn');
+    if (await q.count()) { await q.first().click().catch(() => {}); continue; }
     const free = page.locator('.touche.libre');
+    const doute = page.locator('.touche.doute');
     if (await free.count()) await free.first().click().catch(() => {});
+    else if (await doute.count()) await doute.first().click().catch(() => {});
     await page.waitForTimeout(150);
   }
   return page.locator('text=Revanche').count();
@@ -70,7 +75,7 @@ await page.reload();
 await page.waitForSelector('.hero');
 check(await page.evaluate(() => document.documentElement.dataset.style + '/' + document.documentElement.dataset.theme) === 'pate/dark', 'style et thème gardés après redémarrage');
 await page.getByRole('button', { name: 'Réglages' }).click();
-check(await page.locator('text=Version 1.0.0').count() === 1, 'numéro de version visible dans Réglages');
+check(await page.locator('text=Version 1.1.0').count() === 1, 'numéro de version visible dans Réglages');
 
 // Export
 const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter' }).click()]);
@@ -104,6 +109,11 @@ await p2.getByRole('button', { name: 'Jouer contre le robot' }).click();
 await p2.getByRole('button', { name: "C'est parti" }).click();
 await p2.waitForSelector('.propositions .btn');
 await p2.locator('.propositions .btn').first().click();
+for (let i = 0; i < 60 && !(await p2.locator('.touche.libre').count()); i++) {
+  const q = p2.locator('.voile.question .btn');
+  if (await q.count()) await q.first().click().catch(() => {});
+  await p2.waitForTimeout(200);
+}
 await p2.waitForSelector('.touche.libre');
 await p2.keyboard.press('e');
 await p2.waitForFunction(() => !document.querySelector('.touche[aria-label="E"]'), null, { timeout: 5000 }).catch(() => {});

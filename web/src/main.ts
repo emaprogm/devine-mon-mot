@@ -5,12 +5,12 @@
  */
 import './styles/tokens.css';
 import './styles/app.css';
-import { Dictionary, type DictFile } from '@devine-mon-mot/dict';
-import type { HostMessage } from '@devine-mon-mot/shared';
+import { Dictionary, normalize, type DictFile } from '@devine-mon-mot/dict';
+import { coeursPour, type HostMessage } from '@devine-mon-mot/shared';
 import { h, mount } from './dom.js';
 import { t } from './i18n.js';
 import { LocalSession, workerBrain, type BotBrain } from './robot-session.js';
-import { play as playSound } from './sound.js';
+import { bruit, dire, musique, voixDisponible, type Bruit } from './ambiance.js';
 import { formatDuration, initialView, letterStatus, reduce, type GameView } from './state.js';
 import { STYLES, Store, stats, type Level, type StyleName, type Theme } from './data/store.js';
 import { bandeau, btn, carteJoueur, carteStyle, cases, champ, chargement, entete, entetePc, logo, NOMS_STYLES, options, qr, reglage, touche, tuile } from './ui.js';
@@ -19,7 +19,7 @@ import type { Cloud, SyncState } from './sync/cloud.js';
 import type { DuelSession } from './duel/session.js';
 import type { AdminStats } from './sync/admin.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 type Route = 'E1' | 'E2' | 'R1' | 'D1' | 'D2' | 'D3' | 'J' | 'J4' | 'A1' | 'A2' | 'A3' | 'S1' | 'ADM';
 
@@ -60,6 +60,16 @@ let duelCode = '';
 let nameError: string | null = null;
 let notice: { type: 'succes' | 'erreur' | 'info'; text: string } | null = null;
 let confirmQuit = false;
+/** Petite annonce animée en haut de la partie (emoji + texte). */
+let toast: { emoji: string; text: string; kind: 'bon' | 'mauvais' | 'chaud' } | null = null;
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+function annonce(emoji: string, text: string, kind: 'bon' | 'mauvais' | 'chaud', voix?: string): void {
+  toast = { emoji, text, kind };
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast = null; if (route === 'J') render(); }, 3200);
+  dire(voix ?? text, store.reglages().voix);
+}
+const playSound = (b: Bruit, on: boolean) => bruit(b, on);
 
 // ---------- Thème et style ----------
 const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -79,6 +89,7 @@ function go(next: Route, replace = false): void {
   notice = null;
   if (replace) history.replaceState({ r: next }, ''); else history.pushState({ r: next }, '');
   route = next;
+  if (next !== 'J') musique(false);
   if (next === 'ADM' && !admin.stats) void loadAdmin();
   account.error = null;
   render();
@@ -113,7 +124,8 @@ function startRobot(): void {
   view = initialView('robot', r.n);
   saved = false; draftWord = ''; draftGuess = ''; cheatBy = null; mode = 'robot';
   suggestions = pickSuggestions(r.n);
-  session = new LocalSession({ n: r.n, level: r.level, dictionary, brain, listener: onMessage, robotName: t('robot.name') });
+  toast = null;
+  session = new LocalSession({ n: r.n, level: r.level, dictionary, brain, listener: onMessage, robotName: t('robot.name'), coeurs: r.coeurs });
   go('J');
 }
 
@@ -134,15 +146,46 @@ function onMessage(msg: HostMessage): void {
   const before = view;
   view = reduce(view, msg);
   const r = store.reglages();
-  if (msg.t === 'start') startedAt = Date.now();
+  const opp = view.opponent ?? t('robot.name');
+  if (msg.t === 'start') { startedAt = Date.now(); toast = null; musique(r.musique); }
+  if (msg.t === 'letterAsked') {
+    playSound('ask', r.sounds);
+    dire(`${opp} demande s’il y a un ${msg.letter} dans ton mot.`, r.voix);
+    if (r.vibrations && canVibrate) navigator.vibrate([20, 40, 20]);
+  }
   if (msg.t === 'letterResult') {
-    playSound(msg.positions.length ? 'found' : 'missed', r.sounds);
-    if (msg.by === 'you' && msg.positions.length && r.vibrations && canVibrate) navigator.vibrate(30);
+    const hit = msg.positions.length > 0;
+    if (msg.by === 'you' && hit && r.vibrations && canVibrate) navigator.vibrate(30);
+    if (view.exposed?.who === 'theirs') {
+      playSound('exposed', r.sounds);
+      annonce('🤥', `Démasqué ! ${opp} avait menti sur le ${msg.letter}.`, 'bon', `Démasqué ! ${opp} avait menti. Il y a bien un ${msg.letter}.`);
+    } else if (view.exposed?.who === 'mine') {
+      playSound('exposed', r.sounds);
+      annonce('😬', `${opp} a démasqué ton mensonge sur le ${msg.letter}.`, 'mauvais');
+    } else if (msg.by === 'you') {
+      playSound(hit ? 'found' : 'missed', r.sounds);
+      if (hit && view.phase === 'playing') annonce('🎉', `Bien joué ! Le ${msg.letter} est dans le mot de ${opp}.`, 'bon', `${opp} répond oui. Bien joué, tu as trouvé une lettre dans son mot !`);
+      else if (!hit) dire(`${opp} répond non.`, r.voix);
+    } else if (view.myLies > before.myLies) {
+      playSound('lie', r.sounds);
+      const left = view.coeurs - view.myLies;
+      annonce('🤫', `Mensonge réussi sur le ${msg.letter}. ${left ? `Il te reste ${left} ${left > 1 ? 'cœurs' : 'cœur'}.` : 'Plus de cœur : tu dois dire la vérité.'}`, 'chaud', `Tu as répondu non. ${left ? `Il te reste ${left} cœur${left > 1 ? 's' : ''}.` : 'Tu n’as plus de cœur.'}`);
+    } else {
+      playSound(hit ? 'missed' : 'found', r.sounds);
+    }
+    if (view.hot && !before.hot && view.phase === 'playing') {
+      playSound('hot', r.sounds);
+      annonce('🔥', `Ça devient chaud ! ${opp} est tout près de découvrir ton mot.`, 'chaud', `Attention, ça devient chaud ! ${opp} est tout près de découvrir ton mot.`);
+      musique(r.musique, true);
+    }
   }
   if (msg.t === 'wordResult' && msg.by === 'you' && !msg.correct) playSound('missed', r.sounds);
   if (msg.t === 'wordResult' && msg.by === 'you') draftGuess = '';
   if (msg.t === 'end') {
     playSound(msg.winner === 'you' ? 'win' : 'lose', r.sounds);
+    musique(false);
+    toast = null;
+    dire(msg.winner === 'you' ? (msg.reason === 'found' ? `Bravo ! Tu as trouvé le mot de ${opp}.` : `${opp} a quitté la partie. Tu gagnes.`) : `${opp} a trouvé ton mot. Ce sera pour la revanche !`, r.voix);
     if (!saved) {
       saved = true;
       lastPartieId = store.addPartie({
@@ -161,13 +204,20 @@ function sendWord(word: string): void {
   session.send({ v: 1, t: 'setWord', word });
 }
 function guessLetter(letter: string): void {
-  if (!session || !view || !view.yourTurn || view.sending || view.phase !== 'playing') return;
-  if (view.me.played.includes(letter)) return;
+  if (!session || !view || !view.yourTurn || view.sending || view.waiting || view.phase !== 'playing') return;
+  // Avec les cœurs, une lettre ratée peut être redemandée (pas une lettre trouvée).
+  if (view.me.played.includes(letter) && (!view.coeurs || view.me.revealed.includes(letter))) return;
   view = { ...view, sending: true };
   session.send({ v: 1, t: 'guessLetter', letter, seq: view.nextSeq });
 }
+function answerLetter(lie: boolean): void {
+  if (!session || !view?.question) return;
+  view = { ...view, question: null };
+  session.send({ v: 1, t: 'answerLetter', lie });
+  render();
+}
 function guessWord(): void {
-  if (!session || !view || !view.yourTurn || view.sending) return;
+  if (!session || !view || !view.yourTurn || view.sending || view.waiting) return;
   const w = draftGuess.trim();
   if (!w) return;
   view = { ...view, sending: true };
@@ -185,7 +235,7 @@ function rematch(): void {
 
 // Clavier physique (PC) : une lettre la joue, sauf quand on écrit dans un champ.
 document.addEventListener('keydown', (e) => {
-  if (route !== 'J' || !view || view.phase !== 'playing' || confirmQuit) return;
+  if (route !== 'J' || !view || view.phase !== 'playing' || confirmQuit || view.question) return;
   const target = e.target as HTMLElement;
   if (target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toUpperCase();
@@ -234,7 +284,9 @@ function render(): void {
     }
   })();
   const focused = document.activeElement?.id;
-  mount(app, el, confirmQuit ? quitDialog() : null, confirmLogout ? logoutDialog() : null);
+  mount(app, el, confirmQuit ? quitDialog() : null, confirmLogout ? logoutDialog() : null,
+    route === 'J' && view?.question && view.phase === 'playing' && !confirmQuit ? questionDialog() : null,
+    route === 'J' && toast && view?.phase === 'playing' ? toastEl() : null);
   if (focused) (document.getElementById(focused) as HTMLInputElement | null)?.focus();
 }
 
@@ -278,11 +330,19 @@ function form(title: string, items: (Node | null)[], cta: { text: string; onClic
     h('div', { class: 'boutons' }, btn('secondaire', backText, back, { extra: 'pc-seul' }), btn('principal', cta.text, cta.onClick, { plein: true, disabled: cta.disabled }))));
 }
 
+function coeursOption(on: boolean, n: number): HTMLElement {
+  const k = coeursPour(n);
+  return h('div', { class: 'panneau plat', style: 'gap:6px;padding:12px 16px' },
+    reglage('Cœurs de mensonge', on, (coeurs) => { store.setReglages({ coeurs }); render(); }, ['Activés', 'Désactivés']),
+    h('p', { class: 't-aide', style: 'font-size:12px' }, on ? `${k} ${k > 1 ? 'cœurs' : 'cœur'} chacun avec ${n} lettres : tu peux mentir ${k > 1 ? `${k} fois` : 'une fois'} en disant « non ».` : 'Partie classique : toutes les réponses sont vraies.'));
+}
+
 function R1(): HTMLElement {
   const r = store.reglages();
   return screen({ title: t('setup.robotTitle'), pc: 'nav' }, form('Choisis ta partie', [
     options(t('setup.length'), LENGTHS, r.n, (n) => { store.setReglages({ n }); render(); }),
     options(t('setup.level'), LEVELS, r.level, (level) => { store.setReglages({ level }); render(); }),
+    coeursOption(r.coeurs, r.n),
     nameField('Retenu pour la prochaine partie.'),
   ], { text: t('setup.start'), onClick: startRobot }));
 }
@@ -305,6 +365,7 @@ function D1(): HTMLElement {
   const r = store.reglages();
   return screen({ title: t('setup.createTitle'), pc: 'nav' }, form('Un duel à distance', [
     options(t('setup.length'), LENGTHS, r.n, (n) => { store.setReglages({ n }); render(); }),
+    coeursOption(r.coeurs, r.n),
     nameField(),
     h('div', { class: 'panneau discret plat' }, h('p', { style: 'margin:0;font-size:14px' }, 'Tu recevras un code de 4 lettres à donner à ton ami. Chacun joue sur son appareil, avec un compte et Internet.')),
     needAccount(),
@@ -346,7 +407,7 @@ async function createGame(): Promise<void> {
   busy = true; notice = null; render();
   try {
     const m = await loadDuel();
-    const code = await m.createDuel(cloud.db, cloud.user.uid, name, store.reglages().n);
+    const code = await m.createDuel(cloud.db, cloud.user.uid, name, store.reglages().n, store.reglages().coeurs);
     startDuel(code);
     busy = false;
     go('D2');
@@ -443,22 +504,27 @@ function J2(): HTMLElement {
   const me = store.profil().name || 'Moi';
   const state = (L: string) => {
     const s = letterStatus(v.me, L);
-    return s === 'found' ? 'trouvee' : s === 'missed' ? 'ratee' : v.yourTurn && !v.sending ? 'libre' : 'desactivee';
+    const free = v.yourTurn && !v.sending && !v.waiting;
+    return s === 'found' ? 'trouvee' : s === 'missed' ? (v.coeurs && free ? 'doute' : 'ratee') : free ? 'libre' : 'desactivee';
   };
   const kb = h('div', { class: 'clavier a-clavier', role: 'group', 'aria-label': t('play.keyboard') });
   for (const L of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') kb.append(touche(L, state(L), () => guessLetter(L)));
   const msg = v.error ? bandeau('erreur', v.error) : v.announce ? bandeau(/^Bravo/.test(v.announce) ? 'succes' : 'info', v.announce) : bandeau('info', ' ');
   if (!v.error && !v.announce) msg.classList.add('vide');
+  if (v.coeurs && !v.error && !v.announce && v.yourTurn) { msg.textContent = 'Astuce : une lettre ratée (?) peut être redemandée, si tu crois qu’on t’a menti.'; msg.classList.remove('vide'); }
   msg.classList.add('a-bandeau');
   const guess = champ({ id: 'mot-entier', label: t('play.tryWordLabel'), hideLabel: true, value: draftGuess, placeholder: t('play.tryWord'), max: 20, upper: true,
     onInput: (x) => { draftGuess = x; }, onEnter: guessWord });
-  guess.input.disabled = !v.yourTurn;
+  guess.input.disabled = !v.yourTurn || !!v.waiting;
+  const attente = v.waiting ? h('div', { class: 'attente', role: 'status' }, h('span', { class: 'points', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), `${opp} réfléchit à sa réponse pour le ${v.waiting}…`) : null;
+  const coeursAdv = v.coeurs ? coeursLigne(v.coeurs, v.coeurs, `cœurs de mensonge de ${opp} (cachés)`, true) : null;
+  const coeursMoi = v.coeurs ? coeursLigne(v.coeurs, v.coeurs - v.myLies, 'Tes cœurs de mensonge') : null;
   const history = h('div', { class: 'panneau discret plat a-histo' }, h('p', { class: 't-libelle' }, 'Derniers coups'), lastMoves(v, me, opp));
   return screen({ title: 'Devine mon mot', back: { text: 'Quitter', onClick: () => { confirmQuit = true; render(); } }, pc: { text: 'Quitter', onClick: () => { confirmQuit = true; render(); } } },
     h('main', { class: 'jeu' },
       h('p', { class: 't-accent a-tour', 'aria-live': 'polite' }, v.yourTurn ? t('play.yourTurn') : t('play.theirTurn', { name: opp })),
-      h('section', { class: 'a-adverse groupe', style: 'gap:8px' }, h('h2', { class: 't-libelle' }, t('play.guessTitle', { name: opp })), cases(v.me.revealed, 'L', 'g8-pc')),
-      msg,
+      h('section', { class: `a-adverse groupe${v.hot ? '' : ''}`, style: 'gap:8px' }, h('h2', { class: 't-libelle' }, t('play.guessTitle', { name: opp })), cases(v.me.revealed, 'L', 'g8-pc'), coeursAdv),
+      attente ?? msg,
       h('div', { class: 'ligne a-proposer' }, h('div', { class: 'grand' }, guess.el), btn('principal', t('play.propose'), guessWord, { disabled: !v.yourTurn || v.sending })),
       kb,
       h('p', { class: 't-aide a-astuce' }, 'Au clavier : tape une lettre pour la jouer, ou écris le mot puis Entrée.'),
@@ -466,8 +532,8 @@ function J2(): HTMLElement {
       h('div', { class: 'cote' },
         h('div', { class: 'joueurs a-joueurs panneau-pc' }, carteJoueur(me, v.me.moves, v.yourTurn), h('span', { class: 'contre' }, 'contre'), carteJoueur(opp, v.them.moves, !v.yourTurn)),
         h('section', { class: 'panneau plat mon-mot a-monmot' },
-        h('h2', { class: 't-libelle' }, t('play.theirProgress', { name: opp })), cases(v.them.revealed, 'S'),
-        h('p', { class: 't-aide' }, `Ton mot : ${(v.myWord ?? '').toUpperCase()}`)),
+        h('h2', { class: 't-libelle' }, t('play.theirProgress', { name: opp })), cases(v.them.revealed, 'S', v.hot ? 'chaud' : ''),
+        h('p', { class: 't-aide' }, `Ton mot : ${(v.myWord ?? '').toUpperCase()}`), coeursMoi),
         history)));
 }
 
@@ -501,11 +567,20 @@ function J3(): HTMLElement {
         h('div', { class: 'panneau discret plat centre', style: 'width:100%;gap:8px' }, h('p', { class: 't-libelle' }, t('result.yourWord')),
           cases(won ? mine : [...end.yourWord.toUpperCase()], 'S'))),
       h('div', { class: 'col remplit', style: 'gap:12px;--fb:320px;width:100%' },
+        v.lies ? liesPanel(v.lies, opp) : null,
         h('div', { class: 'tuiles pc-col' }, tuile(String(end.yourMoves), 'coups (toi)'), tuile(String(end.opponentMoves), `coups (${opp})`), tuile(formatDurationShort(end.durationMs), 'durée')),
         h('div', { class: 'pousse tel-seul' }),
         mode === 'duel' && v.rematchAsked ? bandeau('info', t('result.rematchAsked', { name: opp })) : null,
         mode === 'duel' && rematchSent && !v.rematchAsked ? bandeau('info', t('result.rematchWaiting', { name: opp })) : null,
         btn('principal', t('result.rematch'), rematch, { plein: true, disabled: mode === 'duel' && rematchSent }), btn('secondaire', 'Menu', home, { plein: true }))));
+}
+
+function liesPanel(l: { yours: string[]; theirs: string[] }, opp: string): HTMLElement {
+  const lst = (x: string[]) => x.map((c) => `« ${c} »`).join(', ');
+  return h('div', { class: 'panneau plat mensonges', style: 'gap:6px;width:100%' },
+    h('p', { class: 't-libelle' }, '🤥 Les mensonges de la partie'),
+    h('p', { style: 'margin:0' }, l.theirs.length ? `${opp} t’a menti sur ${lst(l.theirs)}.` : `${opp} ne t’a pas menti.`),
+    h('p', { style: 'margin:0' }, l.yours.length ? `Tu as menti sur ${lst(l.yours)}.` : 'Tu n’as pas menti.'));
 }
 
 function formatDurationShort(ms: number): string {
@@ -526,8 +601,17 @@ function A1(): HTMLElement {
   const rules = t('rules.body').split('|');
   const list = h('div', { class: 'panneau regles', style: 'gap:14px' });
   rules.forEach((r, i) => list.append(h('div', { class: 'regle' }, cases([String(i + 1)], 'S', '', `Règle ${i + 1}`), h('p', { style: 'margin:0' }, r))));
+  const coeurs = h('div', { class: 'panneau regles', style: 'gap:10px' },
+    h('p', { class: 't-libelle' }, '♥ Les cœurs de mensonge (option)'),
+    ...[
+      'Chaque joueur a des cœurs de mensonge : 1 cœur pour 4 ou 5 lettres, 2 pour 6 lettres, 3 pour 7 lettres et plus.',
+      'Quand l’autre demande une lettre, c’est toi qui réponds. Dire la vérité ne coûte rien. Dire « non » alors que la lettre est dans ton mot coûte un cœur.',
+      'Sans cœur, la réponse est automatique, et vraie.',
+      'Tu crois qu’on t’a menti ? Redemande la lettre ratée (touche marquée « ? ») : si elle apparaît, le menteur est démasqué.',
+      'Les mensonges sont tous dévoilés à la fin. Proposer le mot entier reçoit toujours une réponse vraie.',
+    ].map((x) => h('p', { style: 'margin:0' }, x)));
   return screen({ title: t('rules.title'), pc: 'nav', active: 'Règles' },
-    h('main', { class: 'contenu' }, h('div', { class: 'col', style: '--fb:820px;gap:20px' }, h('h2', { class: 't-titre t-ecran grand' }, 'Comment on joue'), list,
+    h('main', { class: 'contenu' }, h('div', { class: 'col', style: '--fb:820px;gap:20px' }, h('h2', { class: 't-titre t-ecran grand' }, 'Comment on joue'), list, coeurs,
       h('div', { class: 'pousse tel-seul' }), btn('principal', 'Compris', back, { plein: true, extra: 'tel-seul' }))));
 }
 
@@ -550,6 +634,8 @@ function A2(): HTMLElement {
         h('div', { class: 'pc-seul' }, options(t('settings.level'), LEVELS, r.level, (level) => { store.setReglages({ level }); render(); })),
         h('div', { class: 'panneau plat', style: 'gap:12px;padding:12px 16px' },
           reglage(t('settings.sounds'), r.sounds, (sounds) => { store.setReglages({ sounds }); render(); }),
+          reglage('Musique de fond', r.musique, (musiqueOn) => { store.setReglages({ musique: musiqueOn }); render(); }, ['Activée', 'Désactivée']),
+          voixDisponible ? reglage('Voix', r.voix, (voix) => { store.setReglages({ voix }); if (voix) dire('La voix est activée.', true); render(); }, ['Activée', 'Désactivée']) : null,
           canVibrate ? reglage('Vibrations', r.vibrations, (vibrations) => { store.setReglages({ vibrations }); render(); }) : null),
         accountPanel(),
         h('div', { class: 'panneau plat', style: 'gap:8px' }, h('p', { class: 't-libelle' }, 'Sauvegarde'),
@@ -751,6 +837,46 @@ function S1(): HTMLElement {
 }
 const statTiles = (s: ReturnType<typeof stats>) => [tuile(String(s.played), 'parties jouées'), tuile(String(s.wins), 'victoires'), tuile(String(s.streak), 'victoires de suite'), tuile(s.best === null ? '–' : String(s.best), 'coups au mieux')];
 const appearance = (l: string, v: string) => h('div', { class: 'ligne', style: 'gap:8px' }, h('span', { class: 'grand', style: 'font-weight:500' }, l), h('span', { class: 't-aide', style: 'font-size:14px' }, v), btn('discret', 'Changer', () => go('A2')));
+
+/** Cœurs de mensonge : l'adversaire demande une lettre, je réponds (vérité ou mensonge). */
+function questionDialog(): HTMLElement {
+  const v = view!;
+  const q = v.question!;
+  const opp = v.opponent ?? t('robot.name');
+  const word = normalize(v.myWord ?? '');
+  const present = word.includes(q.letter);
+  const left = v.coeurs - v.myLies;
+  const lettres = [...(v.myWord ?? '').toUpperCase()];
+  const mot = h('div', { class: 'cases S' , role: 'img', 'aria-label': `Ton mot : ${lettres.join('')}` },
+    ...lettres.map((l, i) => h('div', { class: `case lettre${word[i] === q.letter ? ' visee' : ''}` }, h('b', {}, l))));
+  return h('div', { class: 'voile question', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'qa-titre' },
+    h('div', { class: 'panneau centre' },
+      h('div', { class: 'bulle', 'aria-hidden': 'true' }, '🗣️'),
+      h('h2', { class: 't-titre', id: 'qa-titre', style: 'font-size:20px;text-align:center' }, `${opp} demande : y a-t-il un « ${q.letter} » dans ton mot ?`),
+      mot,
+      coeursLigne(v.coeurs, left, 'Tes cœurs de mensonge'),
+      present
+        ? h('p', { class: 't-aide', style: 'text-align:center' }, `Le ${q.letter} est dans ton mot. Dis la vérité, ou mens pour un cœur.`)
+        : h('p', { class: 't-aide', style: 'text-align:center' }, `Il n’y a pas de ${q.letter} dans ton mot : tu ne peux que dire non.`),
+      h('div', { class: 'col', style: 'gap:10px;width:100%' },
+        ...(present
+          ? [btn('principal', 'Oui, il y est (vérité)', () => answerLetter(false), { plein: true }),
+             btn('secondaire', `Non… (mensonge, −1 ♥)`, () => answerLetter(true), { plein: true, extra: 'mentir' })]
+          : [btn('principal', 'Non, il n’y est pas', () => answerLetter(false), { plein: true })]))));
+}
+
+/** Rangée de cœurs : pleins pour ceux qui restent. */
+function coeursLigne(total: number, left: number, label: string, cache = false): HTMLElement {
+  const row = h('div', { class: 'coeurs', role: 'img', 'aria-label': cache ? `${label} : ${total} au départ` : `${label} : ${left} sur ${total}` });
+  for (let i = 0; i < total; i++) row.append(h('span', { class: cache ? 'coeur cache' : i < left ? 'coeur' : 'coeur perdu', 'aria-hidden': 'true' }, cache ? '♥' : i < left ? '♥' : '♡'));
+  row.append(h('span', { class: 't-aide' }, label));
+  return row;
+}
+
+function toastEl(): HTMLElement {
+  const x = toast!;
+  return h('div', { class: `toast ${x.kind}`, role: 'status', 'aria-live': 'polite' }, h('span', { class: 'emoji', 'aria-hidden': 'true' }, x.emoji), h('span', {}, x.text));
+}
 
 function quitDialog(): HTMLElement {
   return h('div', { class: 'voile', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'q-titre' },

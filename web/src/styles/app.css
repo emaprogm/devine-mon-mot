@@ -286,3 +286,52 @@ html.android .ecran { padding-top: calc(16px + env(safe-area-inset-top, 0px)); p
 /* Écrans sans en-tête sur téléphone (accueil) : le point flotte en haut à droite, avec son texte. */
 .ecran { position: relative; }
 .sync-flottant { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 16px; z-index: 2; }
+
+/* ---------- Cœurs de mensonge, annonces, ambiance (créés sans maquette, avec les variables du style) ---------- */
+.coeurs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.coeurs .coeur { font-size: 20px; line-height: 1; color: var(--couleur-err); }
+.coeurs .coeur.perdu { color: var(--couleur-underlineEmpty); }
+.coeurs .coeur.cache { color: var(--couleur-muted); opacity: .7; }
+.coeurs .t-aide { margin-left: 6px; font-size: 12px; }
+.coeurs .coeur:not(.perdu):not(.cache) { animation: battement 2.4s ease-in-out infinite; }
+@keyframes battement { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.18); } 24% { transform: scale(1); } }
+
+.toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); transform: translateX(-50%); z-index: 20;
+  display: flex; align-items: center; gap: 10px; max-width: min(92vw, 460px); padding: 12px 16px; border-radius: var(--rayon-panneau);
+  background: var(--couleur-surface); color: var(--couleur-ink); border: 2px solid var(--couleur-accent);
+  box-shadow: 0 var(--ombre-y) calc(var(--ombre-flou) * 2) var(--couleur-shadow); font-weight: 500; font-size: 15px;
+  animation: apparait .35s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
+.toast .emoji { font-size: 28px; line-height: 1; animation: sautille .6s ease .2s both; }
+.toast.bon { border-color: var(--couleur-ok); }
+.toast.mauvais { border-color: var(--couleur-err); }
+.toast.chaud { border-color: var(--couleur-accent); background: var(--couleur-surfaceMuted); }
+@keyframes apparait { from { opacity: 0; transform: translate(-50%, -16px) scale(.92); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes sautille { 0% { transform: scale(.4) rotate(-20deg); } 60% { transform: scale(1.25) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+
+.voile.question .panneau { max-width: 420px; align-items: center; animation: monte .3s ease both; }
+.voile.question .bulle { font-size: 40px; line-height: 1; animation: sautille .5s ease both; }
+.voile.question .case.visee { outline: 3px solid var(--couleur-accent); outline-offset: 2px; }
+.voile.question .btn.mentir { border-style: dashed; }
+@keyframes monte { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+.attente { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 14px; border-radius: var(--rayon-panneau);
+  background: var(--couleur-surfaceMuted); color: var(--couleur-ink); font-size: 14px; }
+.attente .points { display: inline-flex; gap: 4px; }
+.attente .points i { width: 7px; height: 7px; border-radius: 50%; background: var(--couleur-accent); animation: rebond 1s ease-in-out infinite; }
+.attente .points i:nth-child(2) { animation-delay: .15s; }
+.attente .points i:nth-child(3) { animation-delay: .3s; }
+@keyframes rebond { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-6px); opacity: 1; } }
+
+.touche.doute { cursor: pointer; border-style: dashed; }
+.touche.doute small { color: var(--couleur-accentText); font-weight: 700; }
+.cases.chaud .case { animation: chauffe 1.6s ease-in-out infinite; }
+@keyframes chauffe { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 3px var(--couleur-accent); } }
+.mensonges { border-left: 4px solid var(--couleur-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast, .toast .emoji, .voile.question .panneau, .voile.question .bulle, .coeurs .coeur, .attente .points i, .cases.chaud .case { animation: none !important; }
+}
+/* Mots longs (9–10 lettres) sur petit écran : les cases rétrécissent au lieu de déborder. */
+.cases { max-width: 100%; min-width: 0; }
+.case { min-width: 0; }
+.toast { top: calc(env(safe-area-inset-top, 0px) + 68px); }

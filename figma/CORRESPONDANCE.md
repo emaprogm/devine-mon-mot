@@ -49,6 +49,7 @@ Images de référence : `figma/references/` (copies des captures Figma). Compara
 11. J3 : bandeau rouge quand les réponses de l'adversaire ne correspondent pas à son mot ; bandeau « propose une revanche » / « en attente ».
 12. E2 : bandeau « Une partie en ligne est en cours » et bouton « Reprendre la partie ».
 13. Fenêtre « Quitter la partie ? » en duel : « ton adversaire gagnera ».
+14. Cœurs de mensonge (1.1) : option dans R1 et D1, fenêtre « X demande : y a-t-il un « A » dans ton mot ? » avec ton mot et la lettre entourée, rangées de cœurs (les tiens, et ceux de l'adversaire en gris car cachés), touche « ? » pour redemander une lettre ratée, bandeau « X réfléchit… » avec trois points, annonces animées avec emoji en haut de l'écran, cases de ton mot qui pulsent quand ça chauffe, panneau « Les mensonges de la partie » sur J3, partie « Les cœurs de mensonge » dans A1, réglages Musique de fond et Voix dans A2. Tout utilise les variables du style choisi, donc chaque style a sa version sombre. Captures : `captures/coeurs/`.
 Captures : `captures/en-ligne/` (360, 412 et 1280 px, clair et sombre, aucun débordement horizontal).
 
 ## Comment les captures ont été vérifiées

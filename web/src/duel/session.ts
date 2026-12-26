@@ -4,13 +4,13 @@
  */
 import type { Dictionary } from '@devine-mon-mot/dict';
 import { normalize } from '@devine-mon-mot/dict';
-import { RECONNECT_SECONDS, type ClientMessage, type HostMessage } from '@devine-mon-mot/shared';
+import { coeursPour, RECONNECT_SECONDS, type ClientMessage, type HostMessage } from '@devine-mon-mot/shared';
 import {
   collection, doc, getDoc, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
   type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
 import type { Session } from '../robot-session.js';
-import { commitText, coupId, other, replay, sha256, verify, type Coup, type GameDoc, type MySecret, type PlayerDoc, type Role } from './logic.js';
+import { answer, commitText, coupId, finishes, other, replay, sha256, verify, type Coup, type GameDoc, type MySecret, type PlayerDoc, type Role } from './logic.js';
 
 export type DuelListener = (msg: HostMessage) => void;
 export interface DuelHooks { onCheat?: (name: string) => void; onProblem?: (text: string) => void }
@@ -23,7 +23,7 @@ const player = (uid: string, name: string): PlayerDoc => ({ uid, name: name.slic
 /** Mémoire du mot secret sur l'appareil (pour reprendre après une coupure). */
 export interface SecretKeeper { get(key: string): string | null; set(key: string, v: string): void }
 
-export async function createDuel(db: Firestore, uid: string, name: string, n: number): Promise<string> {
+export async function createDuel(db: Firestore, uid: string, name: string, n: number, coeurs = false): Promise<string> {
   for (let i = 0; i < 8; i++) {
     const code = randomCode();
     const ref = doc(db, 'games', code);
@@ -32,7 +32,7 @@ export async function createDuel(db: Firestore, uid: string, name: string, n: nu
       if (snap.exists()) return false;
       const now = Date.now();
       const g: GameDoc = { v: 1, code, n, round: 0, status: 'waiting', host: player(uid, name), guest: null, members: [uid], turn: null, premier: null,
-        startedAt: null, endedAt: null, winner: null, reason: null, createdAt: now, updatedAt: now };
+        startedAt: null, endedAt: null, winner: null, reason: null, createdAt: now, updatedAt: now, ...(coeurs && { coeurs: true }) };
       tx.set(ref, g);
       return true;
     }).catch(() => false);
@@ -120,7 +120,11 @@ export class DuelSession implements Session {
     const theirs = g[other(this.role)];
     if (g.status === 'finished' && theirs?.reveal?.round === g.round && this.verified !== g.round && mine) void this.check(g, theirs);
     this.pendingMove = r.myTurn ? r.nextIdx : null;
+    this.ask = r.ask;
+    this.askCoups = this.coups;
   }
+  private ask: Coup | null = null;
+  private askCoups: Coup[] = [];
   private pendingMove: number | null = null;
 
   private async check(g: GameDoc, theirs: PlayerDoc): Promise<void> {
@@ -128,7 +132,7 @@ export class DuelSession implements Session {
     const rv = theirs.reveal!;
     const norm = normalize(rv.word);
     const hashOk = theirs.commit?.round === g.round && (await sha256(commitText(norm, rv.salt))) === theirs.commit.hash;
-    const answersOk = verify(norm, this.coups, this.role!, g.round);
+    const answersOk = verify(norm, this.coups, this.role!, g.round, g.coeurs ? coeursPour(g.n) : 0);
     const wordOk = this.dictionary.has(rv.word) && norm.length === g.n;
     if (!hashOk || !answersOk || !wordOk) this.hooks.onCheat?.(theirs.name);
   }
@@ -207,6 +211,17 @@ export class DuelSession implements Session {
           this.pendingMove = idx;
           this.listener({ v: 1, t: 'error', code: 'notYourTurn' });
         });
+        return;
+      }
+      case 'answerLetter': {
+        const c = this.ask;
+        const s = this.secret(g.round);
+        if (!c || !s || g.status !== 'playing') return;
+        this.ask = null;
+        const honest = answer(s.normalized, 'letter', c.value);
+        const result = msg.lie ? { positions: [] } : honest;
+        const coups = this.askCoups.filter((x) => x.round === g.round);
+        void this.act({ t: 'resolve', coup: c, result, finish: finishes(g.n, coups, c, result, c.by) }, g);
         return;
       }
       case 'rematch':
