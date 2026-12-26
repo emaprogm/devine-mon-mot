@@ -1,0 +1,111 @@
+# Fabrique l'appli Windows (.exe) et l'appli Android (.apk), puis les publie
+# dans « Releases » (le bouton « Télécharger l'APK » de la page prend la plus récente).
+# Lancement : onglet Actions > « Applis Windows et Android » > Run workflow.
+name: Applis Windows et Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Installer
+        shell: bash
+        run: |
+          npm ci --prefix web
+          npm ci --prefix app
+      - name: Fabriquer l'installateur Windows
+        working-directory: app
+        run: npx tauri build
+      - name: Ranger
+        shell: bash
+        run: |
+          mkdir -p sortie
+          cp app/src-tauri/target/release/bundle/nsis/*-setup.exe "sortie/DevineMonMot-Windows-setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: sortie/DevineMonMot-Windows-setup.exe
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier la clé de signature
+        env:
+          CLE: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$CLE" ]; then
+            echo "::error::La clé de signature Android manque : ajoute le secret ANDROID_KEYSTORE_B64 (voir LISEZMOI)."
+            exit 1
+          fi
+          echo "$CLE" | base64 -d > "$RUNNER_TEMP/cle.jks"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - name: Installer
+        run: |
+          npm ci --prefix web
+          npm ci --prefix app
+      - name: Préparer le projet Android
+        working-directory: app
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npx tauri android init --ci
+          npx tauri icon ../icones/icone-1024.png
+          node scripts/android-signature.mjs "$RUNNER_TEMP/cle.jks" devinemonmot-test devinemonmot
+      - name: Fabriquer l'APK
+        working-directory: app
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npx tauri android build --apk
+      - name: Ranger
+        run: |
+          mkdir -p sortie
+          APK=$(find app/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          test -n "$APK"
+          cp "$APK" sortie/DevineMonMot.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: sortie/DevineMonMot.apk
+
+  publier:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: sortie
+          merge-multiple: true
+      - name: Publier dans Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./app/src-tauri/tauri.conf.json').version")
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" sortie/DevineMonMot.apk sortie/DevineMonMot-Windows-setup.exe --clobber
+          else
+            gh release create "v$V" sortie/DevineMonMot.apk sortie/DevineMonMot-Windows-setup.exe \
+              --title "Devine mon mot $V" \
+              --notes "Version de test. Android : DevineMonMot.apk. Windows : DevineMonMot-Windows-setup.exe. Ou jouer sans rien installer : https://emaprogm.github.io/devine-mon-mot/jeu/"
+          fi
