@@ -89,7 +89,9 @@ jobs:
           path: sortie/DevineMonMot.apk
 
   publier:
+    # Publie ce qui a été fabriqué, même si l'une des deux applis a échoué.
     needs: [windows, android]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -101,11 +103,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          ls -la sortie || exit 1
           V=$(node -p "require('./app/src-tauri/tauri.conf.json').version")
-          if gh release view "v$V" >/dev/null 2>&1; then
-            gh release upload "v$V" sortie/DevineMonMot.apk sortie/DevineMonMot-Windows-setup.exe --clobber
-          else
-            gh release create "v$V" sortie/DevineMonMot.apk sortie/DevineMonMot-Windows-setup.exe \
-              --title "Devine mon mot $V" \
-              --notes "Version de test. Android : DevineMonMot.apk. Windows : DevineMonMot-Windows-setup.exe. Ou jouer sans rien installer : https://emaprogm.github.io/devine-mon-mot/jeu/"
-          fi
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Devine mon mot $V" \
+            --notes "Version de test. Android : DevineMonMot.apk. Windows : DevineMonMot-Windows-setup.exe. Ou jouer sans rien installer : https://emaprogm.github.io/devine-mon-mot/jeu/"
+          gh release upload "v$V" sortie/* --clobber
+      - name: Copier sur la branche « applis » (pour les récupérer avec git)
+        run: |
+          cd sortie
+          git init -q -b applis
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Applis fabriquées par ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" applis
