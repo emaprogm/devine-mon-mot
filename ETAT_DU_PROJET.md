@@ -47,13 +47,23 @@
 
 ## 3. Où on s'est arrêté
 
-**Version 1.3.0, publiée le 27/12/2026** (sens des mots, voix des mensonges en option, essais limités ; 1.2.4 : voix enregistrées ; 1.2.3 : sons plus forts et réglage du volume ; 1.2.2 : musique audible, voix du téléphone dans l'appli Android, « À toi de jouer » dit à voix haute).
+**Version 1.3.0, publiée le 27/12/2026.**
+
+Ce qui s'est passé depuis la 1.2.1, retours de tests réels à l'appui (détails dans `VERSIONS.md`, demandes dans `HISTORIQUE_DES_DEMANDES.md`) :
+- 1.2.2 : musique plus forte, « À toi de jouer » dit à voix haute ;
+- 1.2.3 : sons et clics plus forts, réglage du volume (Doux, Normal, Fort) ;
+- 1.2.4 : la voix du téléphone ne marchait pas dans l'appli Android, elle est remplacée par 44 phrases enregistrées (`web/public/voix`) ;
+- 1.3.0 : sens des mots (Wiktionnaire), option « voix des mensonges » avec avertissement, essais limités pour proposer le mot entier.
 - L'APK et le .exe sont sur la page de téléchargement et dans `livraisons\android` et `livraisons\windows`.
 - Un premier test réel à deux a eu lieu avec la 1.1. Ses retours ont donné la 1.2.
-- Le test de la 1.2 sur de vrais téléphones **reste à faire**.
+- La personne teste la 1.3.0 sur son téléphone. **Son retour est attendu** : voix audibles ou non, prononciation des lettres, volume, nombre d'essais.
 
 **En attente d'une décision de la personne :**
 - Faut-il une nouvelle maquette Figma « simplifiée » à côté de l'ancienne ?
+- Le nombre d'essais (2, 3 ou 4 selon la longueur) a été choisi par défaut : à confirmer après le test.
+
+**Points à surveiller au prochain test :**
+- Si les voix ne s'entendent toujours pas, chercher pourquoi le son Web Audio est muet dans l'appli Android (la musique et les sons passent par le même chemin).
 
 ---
 
@@ -68,20 +78,26 @@
 | Options de partie | Langue des mots (français, 100 % français, anglais, espagnol), niveau des mots (simples, standards, compliqués), temps de réflexion (sans limite, 1 ou 2 min) | ✅ tests, duel en anglais simulé |
 | Comptes | E-mail et mot de passe, écran « Mon compte » à part, synchronisation PC ↔ téléphone | ✅ émulateurs |
 | Avatars | 24 emojis ou photo (réduite à 128 px), visible par l'adversaire en duel | ✅ parcours navigateur |
-| Ambiance | Musique de fond générée, sons du jeu, sons des boutons, voix enregistrées (43 phrases, partout), annonces animées, « ça devient chaud » | ✅ navigateur ; ⚠️ 1.2.4 pas encore essayée sur un vrai téléphone |
+| Ambiance | Musique de fond générée, sons du jeu, sons des boutons, volume Doux/Normal/Fort, 44 voix enregistrées (« À toi de jouer », « Ton adversaire a joué », question pour chaque lettre…), annonces animées, « ça devient chaud » | ✅ navigateur (niveaux mesurés) ; ⚠️ écoute non vérifiée par moi, vrai téléphone à tester |
+| Voix des mensonges | Option de création (désactivée par défaut) : la voix dit aussi tes mensonges ; avertissement « ton adversaire n'est pas dans la même pièce » | ✅ navigateur |
+| Essais limités | Option de création (activée) : 2 essais pour le mot entier (4–5 lettres), 3 (6), 4 (7 et plus), puis lettres seulement ; le robot suit la règle ; dépassement en duel = triche | ✅ tests et navigateur |
+| Sens des mots | Fin de partie : sens des deux mots. Choix du mot : bouton « 📖 Voir le sens ». Source : Wiktionnaire (Internet), sections Français, Anglais ou Espagnol | ✅ lecture vérifiée sur les vraies pages ; ✅ navigateur |
 | Apparence | 4 styles (Papier, Bois, Plat, Pâte à modeler) × clair, sombre ou automatique ; un écran par réglage | ✅ 144 captures + 180 captures téléphones, sans débordement |
 | Administration | Connectés, actifs, comptes, duels, abandons, appareils, versions, problèmes signalés | ✅ émulateurs |
 | Sauvegarde | Export et import en .json, copie de sécurité automatique | ✅ parcours |
 | Fabrication des applis | GitHub Actions fabrique le .exe et l'APK signé, puis les publie | ✅ versions 1.1.0 à 1.3.0 |
 
 **Chiffres des tests :**
-- 93 tests du jeu ;
+- 99 tests du jeu ;
 - 13 tests Firebase sur émulateurs ;
 - un parcours navigateur de 23 étapes ;
-- une évaluation du design sur 3 téléphones simulés.
+- une évaluation du design sur 3 téléphones simulés ;
+- `scripts/audio.mjs` (musique, volume, voix) et `scripts/v13.mjs` (15 contrôles de la 1.3).
 
 **Pas encore vérifié :**
-- la 1.2 sur de vrais téléphones ;
+- les versions 1.2.2 à 1.3.0 sur un vrai téléphone (son, voix, sens des mots) ;
+- la prononciation des voix enregistrées (je ne peux pas écouter) ;
+- le duel 1.3 entre deux vrais appareils (essais limités en ligne) ;
 - l'installation du .exe sur un autre PC ;
 - l'export de sauvegarde dans l'appli Android.
 
@@ -110,7 +126,9 @@ devine-mon-mot-app-pc-android/
 │   ├── src/core/dict/     ← dictionnaire : validation, niveaux, anglicismes
 │   ├── src/duel/          ← duel en ligne par Firestore (logic.ts est pur et testé)
 │   ├── src/sync/          ← compte, synchronisation, administration
-│   ├── src/ambiance.ts    ← musique, sons, voix
+│   ├── src/ambiance.ts    ← musique, sons, volume, voix enregistrées
+│   ├── src/definitions.ts ← sens des mots (Wiktionnaire)
+│   ├── public/voix/       ← 44 voix .mp3 et leur licence (NOTICE.txt)
 │   ├── src/data/store.ts  ← données locales (« fiches »), réglages, profil
 │   ├── public/dict.*.json ← dictionnaires français, anglais, espagnol
 │   ├── tests/             ← tests Vitest
@@ -120,6 +138,10 @@ devine-mon-mot-app-pc-android/
 ├── site/                  ← page de téléchargement
 ├── figma/                 ← jetons de la maquette et correspondance écran par écran
 ├── outils/dicos/          ← fabrication des dictionnaires (Python + wordfreq)
+├── outils/voix/           ← fabrication des voix (Python + Piper) et textes des phrases
+├── captures/              ← captures d'écran de chaque version et de l'évaluation du design
+├── archives/              ← copies des anciens fichiers (projet d'origine, design, PDF, prompts, images envoyées)
+├── HISTORIQUE_DES_DEMANDES.md ← toutes les demandes et décisions, dans l'ordre
 ├── .github/workflows/     ← page.yml (page web) et applis.yml (APK et .exe)
 ├── cles/                  ← clé de signature Android (NE PAS PERDRE, jamais sur GitHub)
 └── livraisons/            ← APK, .exe et archives des versions
@@ -140,7 +162,7 @@ devine-mon-mot-app-pc-android/
   - Elle est aussi enregistrée dans GitHub, comme secret `ANDROID_KEYSTORE_B64`.
 - **Firebase :**
   - les règles en service doivent être celles de `firebase/firestore.rules` ;
-  - la 1.2 n'a rien changé aux règles ;
+  - les versions 1.2 et 1.3 n'ont rien changé aux règles (rien à redéployer) ;
   - le domaine `emaprogm.github.io` doit rester dans les domaines autorisés de l'authentification.
 - **Administrateur :** un compte devient administrateur quand on crée à la main un document `admins/{uid}` dans la console Firestore.
 
@@ -165,7 +187,11 @@ devine-mon-mot-app-pc-android/
 - `npm run build` : construction ;
 - avec l'aperçu lancé (`npx vite preview --port 4173`) :
   - `node scripts/parcours.mjs` : parcours navigateur ;
-  - `node scripts/eval-design.mjs` : évaluation du design sur téléphones.
+  - `node scripts/eval-design.mjs` : évaluation du design sur téléphones ;
+  - `node scripts/audio.mjs` : musique, volume et voix ;
+  - `node scripts/v13.mjs` : options et sens des mots de la 1.3.
+
+**Refaire ou ajouter une voix :** écrire la phrase dans `outils/voix/phrases.json`, télécharger la voix Piper `voice-fr-siwis-medium.tar.gz` (https://github.com/rhasspy/piper/releases/tag/v0.0.2), `pip install piper-tts`, puis `python3 outils/voix/fabriquer.py <chemin>/fr-siwis-medium.onnx` (ffmpeg nécessaire). Ajouter la clé dans le type `Phrase` de `src/ambiance.ts`.
 
 **Tests Firebase, dans `firebase/` :** `npm test` (il faut Java 21 ou plus pour les émulateurs).
 
@@ -178,7 +204,7 @@ devine-mon-mot-app-pc-android/
 
 | Version | Objectif |
 |---|---|
-| **V2** (prochaine) | Son : vraie musique libre de droits, volumes séparés |
+| **V2** (prochaine) | Son : vraie musique libre de droits, volumes séparés, voix plus naturelle si besoin |
 | V3 | Accueil des nouveaux : tutoriel, partie guidée, maquette simplifiée, thème blanc / noir, filtre de mots gênants |
 | V4 | Amis : liste d'amis, invitation en un clic, lien WhatsApp, historique |
 | V5 | Notifications « à toi de jouer », parties lentes sur une journée |
@@ -189,7 +215,9 @@ devine-mon-mot-app-pc-android/
 | V10 | iPhone, accessibilité complète, statistiques, financement léger |
 
 **Limites connues :**
-- La voix ne dit pas le prénom de l'adversaire (phrases enregistrées).
+- La voix ne dit pas le prénom de l'adversaire (phrases enregistrées), et ne parle qu'en français.
+- Le sens des mots demande Internet ; quelques mots rares n'ont pas de page dans le Wiktionnaire.
+- Les essais limités en duel sont contrôlés par l'appli de chaque joueur (pas par les règles Firebase) ; un dépassement est signalé à la fin comme triche.
 - Le compte à rebours est tenu par l'appli du joueur : s'il ferme l'appli, c'est le délai de déconnexion qui joue.
 - Quelques mots gênants peuvent sortir dans les mots « simples ».
 - L'appli Windows n'est pas signée : Windows affiche un avertissement à l'installation.
