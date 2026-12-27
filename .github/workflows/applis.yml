@@ -72,6 +72,7 @@ jobs:
           npx tauri android init --ci
           npx tauri icon ../icones/icone-1024.png
           node scripts/android-signature.mjs "$RUNNER_TEMP/cle.jks" devinemonmot-test devinemonmot
+          node scripts/android-voix.mjs
       - name: Fabriquer l'APK
         working-directory: app
         run: |

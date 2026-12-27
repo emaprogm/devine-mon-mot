@@ -65,3 +65,12 @@ Auto-évaluation du test (ce qui n'allait pas → ce qui a changé) :
 - Petits téléphones : les titres longs (« Sons, musique et voix », « Créer une partie ») passent sur deux lignes au lieu d'être coupés ; les prénoms ne sont plus coupés dans les cartes joueur (le nombre de coups est masqué sous 360 px).
 - Interrupteurs : zone de toucher agrandie.
 - Fin de partie : « Ton mot » montre toujours ton mot en entier (avant : des cases vides quand tu gagnais).
+
+## 1.2.2 — 27/12/2026 — musique audible et voix dans l'appli Android
+- Retour du test réel : « aucune musique de fond, aucune voix ».
+- Voix absente dans l'appli Android : le moteur de l'appli (WebView) ne fournit pas de voix → l'appli branche maintenant la **voix du téléphone** (TextToSpeech d'Android), en français. Script `app/scripts/android-voix.mjs`, lancé après `tauri android init` par GitHub Actions et par `3_CREER_ANDROID.bat`.
+- « À toi de jouer » n'était jamais dit à voix haute (seulement écrit) → il est dit au début de la partie et à chaque fois que c'est ton tour.
+- Les phrases ne se coupent plus entre elles : elles attendent la fin de la précédente.
+- Musique trop faible et trop grave pour un haut-parleur de téléphone (elle tournait, mais on ne l'entendait pas) → environ 4 fois plus forte, une octave plus haut, timbre plus riche. Le bouton « Essayer les sons » fait aussi entendre la musique quelques secondes.
+- Vérifié : `scripts/audio.mjs` (voix Android simulée dans le navigateur : « À toi de jouer » dit, musique qui joue sans toucher l'écran), 93 tests, parcours de 23 étapes.
+- Pas vérifié par moi : le son et la voix sur un vrai téléphone. Si la voix reste muette, vérifier dans les réglages Android que la « synthèse vocale » a une voix française installée.

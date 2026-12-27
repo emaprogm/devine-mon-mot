@@ -2,7 +2,7 @@
 
 > **À lire en premier**, par une personne ou par n'importe quel outil (Claude, ChatGPT, Cursor, VS Code, Android Studio…).
 > Ce fichier dit ce qu'est le projet, où tout se trouve, où on s'est arrêté et ce qui vient ensuite.
-> Mis à jour le 26/12/2026, à la **version 1.2.1**.
+> Mis à jour le 27/12/2026, à la **version 1.2.2**.
 
 ---
 
@@ -47,13 +47,12 @@
 
 ## 3. Où on s'est arrêté
 
-**Version 1.2.1, publiée le 26/12/2026.**
+**Version 1.2.2, publiée le 27/12/2026** (musique audible, voix du téléphone dans l'appli Android, « À toi de jouer » dit à voix haute).
 - L'APK et le .exe sont sur la page de téléchargement et dans `livraisons\android` et `livraisons\windows`.
 - Un premier test réel à deux a eu lieu avec la 1.1. Ses retours ont donné la 1.2.
 - Le test de la 1.2 sur de vrais téléphones **reste à faire**.
 
 **En attente d'une décision de la personne :**
-- Comment avoir la voix dans l'appli Android : brancher la voix du téléphone (recommandé), ou enregistrer environ 60 phrases à l'avance.
 - Faut-il une nouvelle maquette Figma « simplifiée » à côté de l'ancienne ?
 
 ---
@@ -69,11 +68,11 @@
 | Options de partie | Langue des mots (français, 100 % français, anglais, espagnol), niveau des mots (simples, standards, compliqués), temps de réflexion (sans limite, 1 ou 2 min) | ✅ tests, duel en anglais simulé |
 | Comptes | E-mail et mot de passe, écran « Mon compte » à part, synchronisation PC ↔ téléphone | ✅ émulateurs |
 | Avatars | 24 emojis ou photo (réduite à 128 px), visible par l'adversaire en duel | ✅ parcours navigateur |
-| Ambiance | Musique de fond générée, sons du jeu, sons des boutons, voix (navigateur et Windows), annonces animées, « ça devient chaud » | ✅ navigateur ; ⚠️ voix absente dans l'appli Android |
+| Ambiance | Musique de fond générée, sons du jeu, sons des boutons, voix (navigateur, Windows, et voix du téléphone dans l'appli Android), annonces animées, « ça devient chaud » | ✅ navigateur ; ⚠️ 1.2.2 pas encore essayée sur un vrai téléphone |
 | Apparence | 4 styles (Papier, Bois, Plat, Pâte à modeler) × clair, sombre ou automatique ; un écran par réglage | ✅ 144 captures + 180 captures téléphones, sans débordement |
 | Administration | Connectés, actifs, comptes, duels, abandons, appareils, versions, problèmes signalés | ✅ émulateurs |
 | Sauvegarde | Export et import en .json, copie de sécurité automatique | ✅ parcours |
-| Fabrication des applis | GitHub Actions fabrique le .exe et l'APK signé, puis les publie | ✅ versions 1.1.0 à 1.2.1 |
+| Fabrication des applis | GitHub Actions fabrique le .exe et l'APK signé, puis les publie | ✅ versions 1.1.0 à 1.2.2 |
 
 **Chiffres des tests :**
 - 93 tests du jeu ;
@@ -179,7 +178,7 @@ devine-mon-mot-app-pc-android/
 
 | Version | Objectif |
 |---|---|
-| **V2** (prochaine) | Son et voix partout : voix dans l'appli Android, vraie musique libre de droits, volumes séparés |
+| **V2** (prochaine) | Son : vraie musique libre de droits, volumes séparés |
 | V3 | Accueil des nouveaux : tutoriel, partie guidée, maquette simplifiée, thème blanc / noir, filtre de mots gênants |
 | V4 | Amis : liste d'amis, invitation en un clic, lien WhatsApp, historique |
 | V5 | Notifications « à toi de jouer », parties lentes sur une journée |
@@ -190,7 +189,7 @@ devine-mon-mot-app-pc-android/
 | V10 | iPhone, accessibilité complète, statistiques, financement léger |
 
 **Limites connues :**
-- La voix ne marche pas dans l'appli Android.
+- La voix de l'appli Android dépend de la voix française installée sur le téléphone.
 - Le compte à rebours est tenu par l'appli du joueur : s'il ferme l'appli, c'est le délai de déconnexion qui joue.
 - Quelques mots gênants peuvent sortir dans les mots « simples ».
 - L'appli Windows n'est pas signée : Windows affiche un avertissement à l'installation.

@@ -10,20 +10,30 @@ const audio = (): AudioContext | null => {
 };
 
 // ---------- Voix ----------
-export const voixDisponible = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+/** Pont vers la voix du téléphone, ajouté par l'appli Android (la WebView n'a pas de synthèse vocale). */
+interface PontVoix { pret(): boolean; dire(texte: string, couper: boolean): void; taire(): void }
+const pont = (): PontVoix | null => (typeof window !== 'undefined' ? ((window as unknown as { VoixAndroid?: PontVoix }).VoixAndroid ?? null) : null);
+const webVoix = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+export const voixDisponible = webVoix || pont() !== null;
 let voixFr: SpeechSynthesisVoice | null = null;
 function choisirVoix(): void {
-  if (!voixDisponible) return;
+  if (!webVoix) return;
   const all = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('fr'));
-  voixFr = all.find((v) => /fr-FR/i.test(v.lang) && /google|natural|online|amélie|thomas|denise|henri/i.test(v.name)) ?? all.find((v) => /fr-FR/i.test(v.lang)) ?? all[0] ?? null;
+  voixFr = all.find((v) => /fr-FR/i.test(v.lang) && /google|natural|online|amélie|thomas|denise|henri|hortense|julie|paul/i.test(v.name)) ?? all.find((v) => /fr-FR/i.test(v.lang)) ?? all[0] ?? null;
 }
-if (voixDisponible) { choisirVoix(); speechSynthesis.addEventListener?.('voiceschanged', choisirVoix); }
+if (webVoix) { choisirVoix(); speechSynthesis.addEventListener?.('voiceschanged', choisirVoix); }
 
-/** Dit une phrase (la précédente est coupée pour rester dans le rythme du jeu). */
-export function dire(texte: string, actif: boolean): void {
-  if (!actif || !voixDisponible) return;
+/**
+ * Dit une phrase. Par défaut elle attend la fin de la précédente ;
+ * `couper` remplace ce qui est en train d'être dit.
+ */
+export function dire(texte: string, actif: boolean, couper = false): void {
+  if (!actif) return;
+  const android = pont();
+  if (android) { try { android.dire(texte, couper); } catch { /* voix indisponible */ } return; }
+  if (!webVoix) return;
   try {
-    speechSynthesis.cancel();
+    if (couper) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(texte);
     u.lang = 'fr-FR';
     if (voixFr) u.voice = voixFr;
@@ -31,6 +41,9 @@ export function dire(texte: string, actif: boolean): void {
     u.pitch = 1;
     speechSynthesis.speak(u);
   } catch { /* voix indisponible */ }
+}
+export function taire(): void {
+  try { pont()?.taire(); if (webVoix) speechSynthesis.cancel(); } catch { /* rien */ }
 }
 
 // ---------- Bruitages ----------
@@ -88,7 +101,7 @@ let tension = false;
 function note(a: AudioContext, f: number, t: number, d: number, vol: number): void {
   const o = a.createOscillator();
   const g = a.createGain();
-  o.type = 'sine';
+  o.type = 'triangle';
   o.frequency.value = f;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.04);
@@ -107,8 +120,10 @@ function boucle(): void {
   const accord = ACCORDS[Math.floor(pas / 8) % ACCORDS.length]!;
   const t = a.currentTime + 0.02;
   const i = pas % 8;
-  if (i === 0) note(a, accord[0]! / 2, t, tempo * 7, 0.05);
-  note(a, accord[[0, 1, 2, 1, 2, 1, 0, 2][i]!]! * (i === 5 ? 2 : 1), t, tempo * 1.6, 0.035);
+    // Les haut-parleurs de téléphone ne rendent presque pas les graves : la mélodie joue une octave plus haut.
+  if (i === 0) { note(a, accord[0]!, t, tempo * 7, 0.11); note(a, accord[0]! * 2, t, tempo * 5, 0.05); }
+  if (i === 4) note(a, accord[1]!, t, tempo * 3, 0.07);
+  note(a, accord[[0, 1, 2, 1, 2, 1, 0, 2][i]!]! * (i === 5 ? 4 : 2), t, tempo * 1.6, 0.1);
   pas++;
   timer = setTimeout(boucle, tempo * 1000);
 }
@@ -127,6 +142,6 @@ export function musique(actif: boolean, chaud = false): void {
   master = a.createGain();
   master.gain.value = 0.0001;
   master.connect(a.destination);
-  master.gain.setTargetAtTime(0.6, a.currentTime, 0.8);
+  master.gain.setTargetAtTime(0.9, a.currentTime, 0.5);
   boucle();
 }

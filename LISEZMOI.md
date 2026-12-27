@@ -1,6 +1,6 @@
 # Devine mon mot — version PC et Android
 
-Version actuelle : **1.2.1**. État général du projet : voir `ETAT_DU_PROJET.md`. C'est une version de test, que tu installes toi-même.
+Version actuelle : **1.2.2**. État général du projet : voir `ETAT_DU_PROJET.md`. C'est une version de test, que tu installes toi-même.
 
 ## Ce qu'il faut faire, dans l'ordre
 

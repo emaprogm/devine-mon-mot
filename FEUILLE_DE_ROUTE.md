@@ -33,7 +33,7 @@ Légende : ✅ fait · 🔜 prochaine · 💡 idée à confirmer
 - **Jingles** : début de partie, mensonge démasqué, victoire.
 - **Vibrations** plus riches sur Android (lettre trouvée, mensonge démasqué).
 
-*Décision à prendre : voix du téléphone ou voix enregistrée.*
+*Fait en 1.2.2 : la voix du téléphone est branchée dans l'appli Android.*
 
 ---
 

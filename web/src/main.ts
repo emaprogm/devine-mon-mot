@@ -11,7 +11,7 @@ import { coeursPour, type HostMessage } from '@devine-mon-mot/shared';
 import { h, mount } from './dom.js';
 import { t } from './i18n.js';
 import { LocalSession, workerBrain, type BotBrain } from './robot-session.js';
-import { bruit, dire, musique, musiqueEnCours, reveillerAudio, voixDisponible, type Bruit } from './ambiance.js';
+import { bruit, dire, musique, musiqueEnCours, reveillerAudio, taire, voixDisponible, type Bruit } from './ambiance.js';
 import { formatDuration, initialView, letterStatus, reduce, type GameView } from './state.js';
 import { STYLES, Store, stats, type Langue, type Level, type NiveauMots, type StyleName, type Theme } from './data/store.js';
 import { avatarEl, ligneMenu, bandeau, btn, carteJoueur, carteStyle, cases, champ, chargement, entete, entetePc, logo, NOMS_STYLES, options, qr, reglage, touche, tuile } from './ui.js';
@@ -20,7 +20,7 @@ import type { Cloud, SyncState } from './sync/cloud.js';
 import type { DuelSession } from './duel/session.js';
 import type { AdminStats } from './sync/admin.js';
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.2.2';
 
 type Route = 'E1' | 'E2' | 'R1' | 'D1' | 'D2' | 'D3' | 'J' | 'J4' | 'A1' | 'A2' | 'A3' | 'S1' | 'ADM' | 'C1' | 'A2S' | 'A2T' | 'A2O' | 'A2R' | 'A2B' | 'S2';
 
@@ -277,12 +277,15 @@ function onMessage(msg: HostMessage): void {
       musique(r.musique, true);
     }
   }
+  // Changement de tour annoncé à voix haute (après la phrase précédente, sans la couper).
+  if (view.phase === 'playing' && view.yourTurn && (!before.yourTurn || before.phase !== 'playing')) dire('À toi de jouer.', r.voix);
   if (msg.t === 'wordResult' && msg.by === 'you' && !msg.correct) playSound('missed', r.sounds);
   if (msg.t === 'wordResult' && msg.by === 'you') draftGuess = '';
   if (msg.t === 'end') {
     playSound(msg.winner === 'you' ? 'win' : 'lose', r.sounds);
     musique(false);
     toast = null;
+    taire();
     dire(msg.winner === 'you' ? (msg.reason === 'found' ? `Bravo ! Tu as trouvé le mot de ${opp}.` : `${opp} a quitté la partie. Tu gagnes.`) : `${opp} a trouvé ton mot. Ce sera pour la revanche !`, r.voix);
     if (!saved) {
       saved = true;
@@ -846,11 +849,11 @@ function A2O(): HTMLElement {
       reglage('Sons du jeu', r.sounds, (sounds) => { store.setReglages({ sounds }); render(); }),
       reglage('Sons des boutons', r.clics, (clics) => { store.setReglages({ clics }); render(); }),
       reglage('Musique de fond', r.musique, (musiqueOn) => { store.setReglages({ musique: musiqueOn }); render(); }, ['Activée', 'Désactivée']),
-      voixDisponible ? reglage('Voix', r.voix, (voix) => { store.setReglages({ voix }); if (voix) dire('La voix est activée.', true); render(); }, ['Activée', 'Désactivée']) : null,
+      voixDisponible ? reglage('Voix', r.voix, (voix) => { store.setReglages({ voix }); if (voix) dire('La voix est activée.', true, true); render(); }, ['Activée', 'Désactivée']) : null,
       canVibrate ? reglage('Vibrations', r.vibrations, (vibrations) => { store.setReglages({ vibrations }); render(); }) : null),
     h('p', { class: 't-aide' }, 'La musique joue pendant la partie et accélère quand ça devient chaud. Tu peux aussi la couper pendant la partie avec le bouton 🎵.'),
     voixDisponible ? null : h('p', { class: 't-aide' }, 'La voix n’est pas disponible sur cet appareil : les annonces s’affichent à l’écran.'),
-    btn('secondaire', 'Essayer les sons', () => { reveillerAudio(); playSound('found', true); setTimeout(() => playSound('win', true), 400); if (r.voix) dire('Bien joué, tu as trouvé une lettre !', true); }, { plein: true }));
+    btn('secondaire', 'Essayer les sons', () => { reveillerAudio(); playSound('found', true); setTimeout(() => playSound('win', true), 400); if (r.voix) dire('Bien joué, tu as trouvé une lettre !', true, true); musique(false); musique(r.musique); setTimeout(() => { if (route !== 'J') musique(false); }, 4000); }, { plein: true }));
 }
 
 function A2R(): HTMLElement {
