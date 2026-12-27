@@ -1,0 +1,18 @@
+{
+  "tour": "À toi de jouer !",
+  "temps-moi": "Temps écoulé. Tu passes ton tour.",
+  "temps-lui": "Temps écoulé. Ton adversaire passe son tour.",
+  "demasque-lui": "Démasqué ! Ton adversaire avait menti.",
+  "demasque-moi": "Aïe ! Ton adversaire a démasqué ton mensonge.",
+  "oui": "Il répond oui. Bien joué, tu as trouvé une lettre !",
+  "non": "Il répond non.",
+  "mensonge-0": "Tu as répondu non. Tu n'as plus de cœur.",
+  "mensonge-1": "Tu as répondu non. Il te reste un cœur.",
+  "mensonge-2": "Tu as répondu non. Il te reste deux cœurs.",
+  "chaud": "Attention, ça devient chaud ! Ton adversaire est tout près de découvrir ton mot.",
+  "gagne": "Bravo ! Tu as trouvé son mot.",
+  "quitte": "Ton adversaire a quitté la partie. Tu gagnes.",
+  "perdu": "Ton adversaire a trouvé ton mot. Ce sera pour la revanche !",
+  "voix-on": "La voix est activée.",
+  "essai": "Bien joué, tu as trouvé une lettre !"
+}

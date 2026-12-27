@@ -1,0 +1,5 @@
+Voix enregistrées de « Devine mon mot »
+Fabriquées avec Piper (https://github.com/rhasspy/piper, licence MIT),
+modèle « fr-siwis-medium », entraîné sur le corpus SIWIS
+(https://datashare.is.ed.ac.uk/handle/10283/2353), licence CC BY 4.0.
+Script : outils/voix/fabriquer.py ; textes : outils/voix/phrases.json.

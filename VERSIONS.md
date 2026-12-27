@@ -81,3 +81,12 @@ Auto-évaluation du test (ce qui n'allait pas → ce qui a changé) :
 - Sons du jeu et clics environ 4 à 8 fois plus forts et un peu plus longs, passés par un compresseur qui les rend forts sans grésiller. Crête mesurée dans le navigateur : environ −5 dB (0 dB = le maximum possible).
 - Nouveau réglage « Volume des sons et de la musique » : Doux, Normal, Fort (Fort par défaut). La musique reste un peu en dessous des sons. Le volume de la voix suit les boutons de volume du téléphone.
 - Vérifié : `scripts/audio.mjs` (niveau des clics et de la musique, voix simulée), 93 tests, parcours de 23 étapes. Pas vérifié : l'écoute sur un vrai téléphone.
+
+## 1.2.4 — 27/12/2026 — voix enregistrées
+- Retour du test réel : toujours aucune voix, pas de « À toi de jouer ».
+- Cause probable (non prouvée sur le téléphone) : le pont vers la voix du téléphone (1.2.2) n'était pas en place quand la page démarrait, ou aucun moteur de voix français n'était prêt. Ce pont est retiré.
+- Nouveau : **43 phrases enregistrées** en français (`web/public/voix/*.mp3`, environ 1 Mo), jouées comme les sons du jeu. Elles marchent donc partout où le son marche, sans dépendre du téléphone : « À toi de jouer », la question de l'adversaire pour chaque lettre, oui, non, temps écoulé, mensonge et cœurs restants, démasqué, ça devient chaud, victoire et défaite.
+- Les phrases ne disent plus le prénom de l'adversaire (« Ton adversaire… ») : on ne peut pas enregistrer tous les prénoms.
+- La musique baisse pendant que la voix parle.
+- Fabrication : `outils/voix/fabriquer.py` (voix Piper « siwis », licence CC BY 4.0, mentionnée dans À propos), textes dans `outils/voix/phrases.json`.
+- Vérifié : `scripts/audio.mjs` (les voix se chargent et se jouent dans un navigateur sans synthèse vocale, comme l'appli Android), 93 tests, parcours de 23 étapes. Pas vérifié : l'écoute elle-même (je ne peux pas entendre) ni le vrai téléphone.

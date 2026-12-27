@@ -11,7 +11,7 @@ import { coeursPour, type HostMessage } from '@devine-mon-mot/shared';
 import { h, mount } from './dom.js';
 import { t } from './i18n.js';
 import { LocalSession, workerBrain, type BotBrain } from './robot-session.js';
-import { bruit, dire, musique, musiqueEnCours, reveillerAudio, taire, voixDisponible, volume, type Bruit } from './ambiance.js';
+import { bruit, demande, musique, musiqueEnCours, parler, prechargerVoix, reveillerAudio, taire, voixDisponible, volume, type Bruit, type Phrase } from './ambiance.js';
 import { formatDuration, initialView, letterStatus, reduce, type GameView } from './state.js';
 import { STYLES, Store, stats, type Langue, type Level, type NiveauMots, type StyleName, type Theme } from './data/store.js';
 import { avatarEl, ligneMenu, bandeau, btn, carteJoueur, carteStyle, cases, champ, chargement, entete, entetePc, logo, NOMS_STYLES, options, qr, reglage, touche, tuile } from './ui.js';
@@ -20,7 +20,7 @@ import type { Cloud, SyncState } from './sync/cloud.js';
 import type { DuelSession } from './duel/session.js';
 import type { AdminStats } from './sync/admin.js';
 
-export const VERSION = '1.2.3';
+export const VERSION = '1.2.4';
 
 type Route = 'E1' | 'E2' | 'R1' | 'D1' | 'D2' | 'D3' | 'J' | 'J4' | 'A1' | 'A2' | 'A3' | 'S1' | 'ADM' | 'C1' | 'A2S' | 'A2T' | 'A2O' | 'A2R' | 'A2B' | 'S2';
 
@@ -64,11 +64,11 @@ let confirmQuit = false;
 /** Petite annonce animée en haut de la partie (emoji + texte). */
 let toast: { emoji: string; text: string; kind: 'bon' | 'mauvais' | 'chaud' } | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
-function annonce(emoji: string, text: string, kind: 'bon' | 'mauvais' | 'chaud', voix?: string): void {
+function annonce(emoji: string, text: string, kind: 'bon' | 'mauvais' | 'chaud', voix?: Phrase): void {
   toast = { emoji, text, kind };
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast = null; if (route === 'J') render(); }, 3200);
-  dire(voix ?? text, store.reglages().voix);
+  if (voix) parler(voix, store.reglages().voix);
 }
 const playSound = (b: Bruit, on: boolean) => bruit(b, on);
 
@@ -150,6 +150,7 @@ function passTurn(): void {
 document.addEventListener('pointerdown', () => {
   volume(store.reglages().volume ?? 'fort');
   reveillerAudio();
+  prechargerVoix();
   const r = store.reglages();
   if (route === 'J' && view?.phase === 'playing' && r.musique && !musiqueEnCours()) musique(true, view.hot);
 }, true);
@@ -244,12 +245,12 @@ function onMessage(msg: HostMessage): void {
   if (msg.t === 'start') { startedAt = Date.now(); toast = null; reveillerAudio(); musique(r.musique); }
   if (msg.t === 'timeout') {
     playSound('temps', r.sounds);
-    if (msg.by === 'you') annonce('⏰', 'Temps écoulé : tu passes ton tour.', 'mauvais');
-    else annonce('⏰', `Temps écoulé : ${opp} passe son tour.`, 'bon');
+    if (msg.by === 'you') annonce('⏰', 'Temps écoulé : tu passes ton tour.', 'mauvais', 'temps-moi');
+    else annonce('⏰', `Temps écoulé : ${opp} passe son tour.`, 'bon', 'temps-lui');
   }
   if (msg.t === 'letterAsked') {
     playSound('ask', r.sounds);
-    dire(`${opp} demande s’il y a un ${msg.letter} dans ton mot.`, r.voix);
+    parler(demande(msg.letter), r.voix);
     if (r.vibrations && canVibrate) navigator.vibrate([20, 40, 20]);
   }
   if (msg.t === 'letterResult') {
@@ -257,30 +258,30 @@ function onMessage(msg: HostMessage): void {
     if (msg.by === 'you' && hit && r.vibrations && canVibrate) navigator.vibrate(30);
     if (view.exposed?.who === 'theirs') {
       playSound('exposed', r.sounds);
-      annonce('🤥', `Démasqué ! ${opp} avait menti sur le ${msg.letter}.`, 'bon', `Démasqué ! ${opp} avait menti. Il y a bien un ${msg.letter}.`);
+      annonce('🤥', `Démasqué ! ${opp} avait menti sur le ${msg.letter}.`, 'bon', 'demasque-lui');
     } else if (view.exposed?.who === 'mine') {
       playSound('exposed', r.sounds);
-      annonce('😬', `${opp} a démasqué ton mensonge sur le ${msg.letter}.`, 'mauvais');
+      annonce('😬', `${opp} a démasqué ton mensonge sur le ${msg.letter}.`, 'mauvais', 'demasque-moi');
     } else if (msg.by === 'you') {
       playSound(hit ? 'found' : 'missed', r.sounds);
-      if (hit && view.phase === 'playing') annonce('🎉', `Bien joué ! Le ${msg.letter} est dans le mot de ${opp}.`, 'bon', `${opp} répond oui. Bien joué, tu as trouvé une lettre dans son mot !`);
-      else if (!hit) dire(`${opp} répond non.`, r.voix);
+      if (hit && view.phase === 'playing') annonce('🎉', `Bien joué ! Le ${msg.letter} est dans le mot de ${opp}.`, 'bon', 'oui');
+      else if (!hit) parler('non', r.voix);
     } else if (view.myLies > before.myLies) {
       playSound('lie', r.sounds);
       const left = view.coeurs - view.myLies;
       const fois = view.myLies > 1 ? `${view.myLies} fois` : 'une fois';
-      annonce('🤫', `Mensonge réussi sur le ${msg.letter} ! Tu as menti ${fois}. ${left ? `Il te reste ${left} ${left > 1 ? 'cœurs' : 'cœur'}.` : 'Plus de cœur : tu devras dire la vérité.'}`, 'chaud', `Tu as répondu non. ${left ? `Il te reste ${left} cœur${left > 1 ? 's' : ''}.` : 'Tu n’as plus de cœur.'}`);
+      annonce('🤫', `Mensonge réussi sur le ${msg.letter} ! Tu as menti ${fois}. ${left ? `Il te reste ${left} ${left > 1 ? 'cœurs' : 'cœur'}.` : 'Plus de cœur : tu devras dire la vérité.'}`, 'chaud', `mensonge-${Math.min(Math.max(left, 0), 2)}` as Phrase);
     } else {
       playSound(hit ? 'missed' : 'found', r.sounds);
     }
     if (view.hot && !before.hot && view.phase === 'playing') {
       playSound('hot', r.sounds);
-      annonce('🔥', `Ça devient chaud ! ${opp} est tout près de découvrir ton mot.`, 'chaud', `Attention, ça devient chaud ! ${opp} est tout près de découvrir ton mot.`);
+      annonce('🔥', `Ça devient chaud ! ${opp} est tout près de découvrir ton mot.`, 'chaud', 'chaud');
       musique(r.musique, true);
     }
   }
   // Changement de tour annoncé à voix haute (après la phrase précédente, sans la couper).
-  if (view.phase === 'playing' && view.yourTurn && (!before.yourTurn || before.phase !== 'playing')) dire('À toi de jouer.', r.voix);
+  if (view.phase === 'playing' && view.yourTurn && (!before.yourTurn || before.phase !== 'playing')) parler('tour', r.voix);
   if (msg.t === 'wordResult' && msg.by === 'you' && !msg.correct) playSound('missed', r.sounds);
   if (msg.t === 'wordResult' && msg.by === 'you') draftGuess = '';
   if (msg.t === 'end') {
@@ -288,7 +289,7 @@ function onMessage(msg: HostMessage): void {
     musique(false);
     toast = null;
     taire();
-    dire(msg.winner === 'you' ? (msg.reason === 'found' ? `Bravo ! Tu as trouvé le mot de ${opp}.` : `${opp} a quitté la partie. Tu gagnes.`) : `${opp} a trouvé ton mot. Ce sera pour la revanche !`, r.voix);
+    parler(msg.winner === 'you' ? (msg.reason === 'found' ? 'gagne' : 'quitte') : 'perdu', r.voix);
     if (!saved) {
       saved = true;
       lastPartieId = store.addPartie({
@@ -851,13 +852,12 @@ function A2O(): HTMLElement {
       reglage('Sons du jeu', r.sounds, (sounds) => { store.setReglages({ sounds }); render(); }),
       reglage('Sons des boutons', r.clics, (clics) => { store.setReglages({ clics }); render(); }),
       reglage('Musique de fond', r.musique, (musiqueOn) => { store.setReglages({ musique: musiqueOn }); render(); }, ['Activée', 'Désactivée']),
-      voixDisponible ? reglage('Voix', r.voix, (voix) => { store.setReglages({ voix }); if (voix) dire('La voix est activée.', true, true); render(); }, ['Activée', 'Désactivée']) : null,
+      voixDisponible ? reglage('Voix', r.voix, (voix) => { store.setReglages({ voix }); if (voix) { reveillerAudio(); parler('voix-on', true, true); } render(); }, ['Activée', 'Désactivée']) : null,
       options('Volume des sons et de la musique', VOLUMES, r.volume, (v) => { store.setReglages({ volume: v }); volume(v); reveillerAudio(); playSound('found', true); render(); }),
       canVibrate ? reglage('Vibrations', r.vibrations, (vibrations) => { store.setReglages({ vibrations }); render(); }) : null),
     h('p', { class: 't-aide' }, 'La musique joue pendant la partie et accélère quand ça devient chaud. Tu peux aussi la couper pendant la partie avec le bouton 🎵.'),
-    h('p', { class: 't-aide' }, 'Le volume de la voix suit les boutons de volume du téléphone.'),
     voixDisponible ? null : h('p', { class: 't-aide' }, 'La voix n’est pas disponible sur cet appareil : les annonces s’affichent à l’écran.'),
-    btn('secondaire', 'Essayer les sons', () => { reveillerAudio(); playSound('found', true); setTimeout(() => playSound('win', true), 400); if (r.voix) dire('Bien joué, tu as trouvé une lettre !', true, true); musique(false); musique(r.musique); setTimeout(() => { if (route !== 'J') musique(false); }, 4000); }, { plein: true }));
+    btn('secondaire', 'Essayer les sons', () => { reveillerAudio(); playSound('found', true); setTimeout(() => playSound('win', true), 400); if (r.voix) parler('essai', true, true); musique(false); musique(r.musique); setTimeout(() => { if (route !== 'J') musique(false); }, 4000); }, { plein: true }));
 }
 
 function A2R(): HTMLElement {

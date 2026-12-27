@@ -116,7 +116,7 @@
   "settings.off": "Désactivés",
   "about.title": "À propos",
   "about.body": "Devine mon mot : jeu gratuit, sans compte, sans publicité, sans traqueur. Tout reste sur ton réseau local.",
-  "about.dict": "Dictionnaire : Dictionnaire orthographique français Grammalecte 7.5 (Olivier R. et contributeurs), sous licence Mozilla Public License 2.0, https://grammalecte.net/. Anglais : SCOWL (paquet dictionary-en, MIT/BSD). Espagnol : RLA-ES (paquet dictionary-es, GPL/LGPL/MPL). Fréquences des mots : wordfreq (CC BY-SA 4.0).",
+  "about.dict": "Dictionnaire : Dictionnaire orthographique français Grammalecte 7.5 (Olivier R. et contributeurs), sous licence Mozilla Public License 2.0, https://grammalecte.net/. Anglais : SCOWL (paquet dictionary-en, MIT/BSD). Espagnol : RLA-ES (paquet dictionary-es, GPL/LGPL/MPL). Fréquences des mots : wordfreq (CC BY-SA 4.0). Voix : synthèse Piper (MIT), voix « siwis » entraînée sur le corpus SIWIS de l’université d’Édimbourg (CC BY 4.0).",
   "about.font": "Police : Poppins (Indian Type Foundry), sous licence SIL Open Font License 1.1.",
   "error.dictionary": "Le dictionnaire n'a pas pu être chargé. Recharge la page.",
   "net.reconnecting": "Connexion perdue. Reconnexion en cours…",

@@ -50,7 +50,7 @@
 - Moteur (`core/shared/game.ts`, option `coeurs`) : `guessLetter` envoie `letterAsked` au propriétaire tant qu'il a des cœurs, puis `answerLetter(lie)` résout. Seul mensonge possible : « non » à une lettre présente. Messages ajoutés au protocole : `coeurs`, `letterAsked`, `waitingAnswer`, `mensonges`, `answerLetter` (les messages d'origine ne changent pas).
 - Robot : `botWantsToLie`, `reaskLetter`, `chooseBotMoveWithLies` dans `bot.ts`.
 - Duel : `GameDoc.coeurs`, `liesOf`, `verify(…, coeurs)` dans `duel/logic.ts`. Les règles Firestore n'ont pas changé.
-- Ambiance : `src/ambiance.ts` (voix par la synthèse vocale de l'appareil ; dans l'appli Android, la WebView n'en a pas : la voix du téléphone est branchée par `app/android/VoixAndroid.kt` et `app/scripts/android-voix.mjs`, exposée à la page sous `window.VoixAndroid`).
+- Ambiance : `src/ambiance.ts` (voix enregistrées `public/voix/*.mp3`, fabriquées par `outils/voix/fabriquer.py`, jouées par Web Audio comme les sons : la synthèse vocale n'existe pas dans l'appli Android).
 
 ## Version 1.2 : options de partie, langues, temps, avatars
 - Dictionnaires : `web/public/dict.fr.json`, `dict.en.json`, `dict.es.json`, fabriqués par `outils/dicos/construire.py` (Hunspell + fréquences wordfreq). Chaque mot a une 3e valeur : fréquence Zipf × 10. Le français a la liste `anglicismes` (mots aussi anglais, de graphie anglaise, plus fréquents en anglais) : c'est une estimation, pas une liste parfaite.
@@ -59,6 +59,6 @@
 - Temps écoulé : message client `pass`, message hôte `timeout`. En duel, c'est un coup « mot » d'une seule lettre (`PASSE = 'Z'`), ce qui passe les règles de sécurité sans les changer. Le compte à rebours est tenu par l'appli du joueur concerné.
 - Cœurs : la question est posée même sans cœur (`letterAsked` avec `coeurs: 0`).
 
-## État : version 1.2.3 (vue d’ensemble : ETAT_DU_PROJET.md)
+## État : version 1.2.4 (vue d’ensemble : ETAT_DU_PROJET.md)
 Fabrication : le .exe et l’APK sont fabriqués par GitHub Actions (`applis.yml`) depuis la 1.1.0 et publiés dans Releases. Non vérifié : la 1.2 sur de vrais téléphones, l’export de sauvegarde sur Android.
 Pistes : scan du QR par la caméra ; notifications quand l'ami a joué ; signature pour le Play Store.

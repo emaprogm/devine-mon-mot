@@ -53,7 +53,6 @@ if not exist "src-tauri\gen\android" (
 echo  2/4 Icones et signature...
 call npx tauri icon "%DMM%\icones\icone-1024.png" >> "%JOURNAL%" 2>&1 || (popd & call "%ERR%" "Les icones n'ont pas pu etre placees." & exit /b 1)
 call node scripts\android-signature.mjs "%CLE%" %MDP% %ALIAS% >> "%JOURNAL%" 2>&1 || (popd & call "%ERR%" "La signature n'a pas pu etre branchee." & exit /b 1)
-call node scripts\android-voix.mjs >> "%JOURNAL%" 2>&1 || (popd & call "%ERR%" "La voix Android n'a pas pu etre branchee." & exit /b 1)
 echo  3/4 Fabrication de l'appli Android : patiente...
 call npx tauri android build --apk >> "%JOURNAL%" 2>&1 || (popd & call "%ERR%" "La fabrication de l'appli Android a echoue." & exit /b 1)
 popd

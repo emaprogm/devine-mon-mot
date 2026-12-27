@@ -30,40 +30,69 @@ export function volume(v: keyof typeof NIVEAU): void {
 }
 
 // ---------- Voix ----------
-/** Pont vers la voix du téléphone, ajouté par l'appli Android (la WebView n'a pas de synthèse vocale). */
-interface PontVoix { pret(): boolean; dire(texte: string, couper: boolean): void; taire(): void }
-const pont = (): PontVoix | null => (typeof window !== 'undefined' ? ((window as unknown as { VoixAndroid?: PontVoix }).VoixAndroid ?? null) : null);
-const webVoix = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-export const voixDisponible = webVoix || pont() !== null;
-let voixFr: SpeechSynthesisVoice | null = null;
-function choisirVoix(): void {
-  if (!webVoix) return;
-  const all = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('fr'));
-  voixFr = all.find((v) => /fr-FR/i.test(v.lang) && /google|natural|online|amélie|thomas|denise|henri|hortense|julie|paul/i.test(v.name)) ?? all.find((v) => /fr-FR/i.test(v.lang)) ?? all[0] ?? null;
+// Voix enregistrées à l'avance (dossier public/voix, fabriquées par outils/voix/fabriquer.py).
+// Elles passent par le même chemin que les sons : elles marchent partout où le son marche,
+// y compris dans l'appli Android, qui n'a pas de synthèse vocale.
+export const voixDisponible = typeof AudioContext !== 'undefined';
+export type Phrase = 'tour' | 'temps-moi' | 'temps-lui' | 'demasque-lui' | 'demasque-moi' | 'oui' | 'non'
+  | 'mensonge-0' | 'mensonge-1' | 'mensonge-2' | 'chaud' | 'gagne' | 'quitte' | 'perdu' | 'voix-on' | 'essai' | `demande-${string}`;
+/** Phrase « Ton adversaire demande s'il y a la lettre … » pour une lettre (A à Z, Ñ). */
+export const demande = (lettre: string): Phrase => `demande-${lettre === 'Ñ' ? 'NN' : lettre.toUpperCase()}`;
+const tampons = new Map<string, Promise<AudioBuffer | null>>();
+function charger(a: AudioContext, cle: string): Promise<AudioBuffer | null> {
+  let p = tampons.get(cle);
+  if (!p) {
+    p = fetch(`./voix/${cle}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((buf) => a.decodeAudioData(buf)).catch(() => { tampons.delete(cle); return null; });
+    tampons.set(cle, p);
+  }
+  return p;
 }
-if (webVoix) { choisirVoix(); speechSynthesis.addEventListener?.('voiceschanged', choisirVoix); }
-
-/**
- * Dit une phrase. Par défaut elle attend la fin de la précédente ;
- * `couper` remplace ce qui est en train d'être dit.
- */
-export function dire(texte: string, actif: boolean, couper = false): void {
-  if (!actif) return;
-  const android = pont();
-  if (android) { try { android.dire(texte, couper); } catch { /* voix indisponible */ } return; }
-  if (!webVoix) return;
-  try {
-    if (couper) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(texte);
-    u.lang = 'fr-FR';
-    if (voixFr) u.voice = voixFr;
-    u.rate = 1.05;
-    u.pitch = 1;
-    speechSynthesis.speak(u);
-  } catch { /* voix indisponible */ }
+/** Prépare les phrases les plus fréquentes pour qu'elles partent sans attendre. */
+export function prechargerVoix(): void {
+  const a = audio();
+  if (a) for (const c of ['tour', 'oui', 'non', 'temps-moi', 'temps-lui']) void charger(a, c);
+}
+let file: Phrase[] = [];
+let enCours: AudioBufferSourceNode | null = null;
+let occupe = false;
+async function suivante(): Promise<void> {
+  if (occupe) return;
+  const cle = file.shift();
+  const a = audio();
+  if (!cle || !a || !sortie) return;
+  occupe = true;
+  const b = await charger(a, cle);
+  if (!b) { occupe = false; void suivante(); return; }
+  const src = a.createBufferSource();
+  src.buffer = b;
+  const g = a.createGain();
+  g.gain.value = 1.6;
+  src.connect(g).connect(sortie);
+  enCours = src;
+  baisserMusique(true);
+  src.onended = () => {
+    if (enCours !== src) return;
+    enCours = null; occupe = false;
+    if (!file.length) baisserMusique(false);
+    void suivante();
+  };
+  src.start();
+}
+/** Dit une phrase enregistrée. Elle attend la fin de la précédente ; `couper` la remplace. */
+export function parler(cle: Phrase, actif: boolean, couper = false): void {
+  if (!actif || !voixDisponible) return;
+  if (couper) taire();
+  if (file.length > 3) file.shift(); // on ne laisse pas la voix prendre du retard sur le jeu
+  file.push(cle);
+  void suivante();
 }
 export function taire(): void {
-  try { pont()?.taire(); if (webVoix) speechSynthesis.cancel(); } catch { /* rien */ }
+  file = [];
+  const s = enCours;
+  enCours = null; occupe = false;
+  try { s?.stop(); } catch { /* déjà arrêtée */ }
+  baisserMusique(false);
 }
 
 // ---------- Bruitages ----------
@@ -117,6 +146,11 @@ const ACCORDS = [[220, 261.6, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let master: GainNode | null = null;
 let pas = 0;
+const MUSIQUE = 0.45; // sous les sons et la voix
+/** La musique se fait discrète pendant que la voix parle. */
+function baisserMusique(oui: boolean): void {
+  if (master && ctx) master.gain.setTargetAtTime(oui ? MUSIQUE * 0.3 : MUSIQUE, ctx.currentTime, 0.08);
+}
 let tension = false;
 
 function note(a: AudioContext, f: number, t: number, d: number, vol: number): void {
@@ -163,6 +197,6 @@ export function musique(actif: boolean, chaud = false): void {
   master = a.createGain();
   master.gain.value = 0.0001;
   master.connect(sortie!);
-  master.gain.setTargetAtTime(0.45, a.currentTime, 0.5); // sous les sons et la voix
+  master.gain.setTargetAtTime(MUSIQUE, a.currentTime, 0.5);
   boucle();
 }
