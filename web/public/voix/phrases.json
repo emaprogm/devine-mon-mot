@@ -1,5 +1,6 @@
 {
  "tour": "À toi de jouer !",
+ "joue": "Ton adversaire a joué.",
  "temps-moi": "Temps écoulé. Tu passes ton tour.",
  "temps-lui": "Temps écoulé. Ton adversaire passe son tour.",
  "demasque-lui": "Démasqué ! Ton adversaire avait menti.",

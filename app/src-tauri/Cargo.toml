@@ -1,6 +1,6 @@
 [package]
 name = "devine-mon-mot"
-version = "1.2.4"
+version = "1.3.0"
 description = "Devine mon mot : jeu de mots à deux"
 edition = "2021"
 publish = false

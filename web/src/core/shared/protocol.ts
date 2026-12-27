@@ -26,6 +26,14 @@ export function coeursPour(n: number): number {
   return n <= 5 ? 1 : n === 6 ? 2 : 3;
 }
 
+/**
+ * Essais limités : nombre de mots entiers qu'on peut proposer selon la longueur du mot :
+ * 4–5 lettres → 2, 6 → 3, 7 et plus → 4. Ensuite, on ne peut plus que demander des lettres.
+ */
+export function essaisPour(n: number): number {
+  return n <= 5 ? 2 : n === 6 ? 3 : 4;
+}
+
 /** Qui a fait un coup ou gagné, vu par le destinataire du message. */
 export type Side = 'you' | 'opponent';
 
@@ -43,6 +51,7 @@ export const ERROR_CODES = [
   'wrongLength',
   'reconnectExpired',
   'serverBusy',
+  'noAttempts',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -281,6 +290,12 @@ export interface CoeursMsg {
   t: 'coeurs';
   each: number;
 }
+/** Essais limités : nombre de mots entiers que chaque joueur peut proposer (envoyé après "start"). */
+export interface EssaisMsg {
+  v: 1;
+  t: 'essais';
+  each: number;
+}
 /** Cœurs de mensonge : l'adversaire demande une lettre ; à toi de répondre (coeurs = cœurs restants). */
 export interface LetterAskedMsg {
   v: 1;
@@ -338,6 +353,7 @@ export type HostMessage =
   | ErrorMsg
   | PongMsg
   | CoeursMsg
+  | EssaisMsg
   | LetterAskedMsg
   | WaitingAnswerMsg
   | MensongesMsg

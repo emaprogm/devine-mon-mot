@@ -90,3 +90,12 @@ Auto-évaluation du test (ce qui n'allait pas → ce qui a changé) :
 - La musique baisse pendant que la voix parle.
 - Fabrication : `outils/voix/fabriquer.py` (voix Piper « siwis », licence CC BY 4.0, mentionnée dans À propos), textes dans `outils/voix/phrases.json`.
 - Vérifié : `scripts/audio.mjs` (les voix se chargent et se jouent dans un navigateur sans synthèse vocale, comme l'appli Android), 93 tests, parcours de 23 étapes. Pas vérifié : l'écoute elle-même (je ne peux pas entendre) ni le vrai téléphone.
+
+## 1.3.0 — 27/12/2026 — sens des mots, voix des mensonges, essais limités
+- **Sens des mots** : à la fin de la partie, le sens du mot de l'adversaire et de ton mot (nature, jusqu'à 3 sens, un exemple). Pendant le choix, bouton « 📖 Voir le sens de ce mot », et le sens de ton mot s'affiche une fois accepté. Source : Wiktionnaire en français (Internet nécessaire ; sinon un message et « Réessayer »). Les mots anglais et espagnols sont expliqués en français. Lecture vérifiée sur les vraies pages du Wiktionnaire (maison, chanter, élève, house, casa).
+- **Voix des mensonges** (option de création, avec les cœurs, désactivée par défaut) : la voix annonce toujours les tours et les réponses ; activée, elle dit aussi tes mensonges et tes cœurs restants. En l'activant, un avertissement demande de vérifier que l'adversaire n'est pas dans la même pièce. Avant 1.3, la voix disait toujours les mensonges : c'est corrigé.
+- Nouvelle phrase enregistrée : « Ton adversaire a joué. »
+- **Essais limités** (option de création, activée par défaut) : 2 essais pour proposer le mot entier avec 4 ou 5 lettres, 3 avec 6 lettres, 4 avec 7 lettres et plus. Ensuite, le bouton « Proposer » se bloque et on continue avec des lettres (trouver toutes les lettres fait toujours gagner). Le robot suit la même règle. En duel, celui qui rejoint voit l'option ; un adversaire qui dépasserait ses essais est signalé comme triche.
+- Règles (A1) mises à jour.
+- Vérifié : 99 tests (dont 6 nouveaux), 13 tests Firebase, parcours de 23 étapes, `scripts/v13.mjs` (15 contrôles : options, avertissement, sens au choix et à la fin, essais épuisés), `scripts/audio.mjs`. Captures dans `captures/v1.3/`.
+- Pas vérifié : sur ton vrai téléphone.

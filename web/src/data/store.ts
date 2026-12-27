@@ -33,6 +33,10 @@ export type NiveauMots = 'simples' | 'standards' | 'compliques';
 export interface Reglages { style: StyleName; theme: Theme; level: Level; sounds: boolean; vibrations: boolean; n: number; voix: boolean; musique: boolean; coeurs: boolean;
   /** Sons des boutons et des touches. */
   clics: boolean;
+  /** Essais limités pour proposer un mot entier (option de partie). */
+  essais: boolean;
+  /** La voix annonce aussi les mensonges (option de partie, désactivée par défaut). */
+  voixMensonges: boolean;
   /** Volume des sons et de la musique (la voix suit le volume du téléphone). */
   volume: Volume;
   /** Options de partie : langue et niveau des mots, temps de réflexion (secondes, 0 = sans limite). */
@@ -53,7 +57,7 @@ export interface Partie {
 }
 
 export const STYLES: StyleName[] = ['papier', 'bois', 'plat', 'pate'];
-export const DEFAULT_REGLAGES: Reglages = { style: 'papier', theme: 'auto', level: 'medium', sounds: true, vibrations: true, n: 6, voix: true, musique: true, coeurs: true, clics: true, volume: 'fort', langue: 'fr', niveauMots: 'standards', delai: 0 };
+export const DEFAULT_REGLAGES: Reglages = { style: 'papier', theme: 'auto', level: 'medium', sounds: true, vibrations: true, n: 6, voix: true, musique: true, coeurs: true, clics: true, essais: true, voixMensonges: false, volume: 'fort', langue: 'fr', niveauMots: 'standards', delai: 0 };
 
 /** Petit stockage clé-valeur, remplaçable dans les tests. */
 export interface KV { get(k: string): string | null; set(k: string, v: string): void; remove(k: string): void; keys(): string[] }

@@ -9,7 +9,7 @@
  * actions que cette appli doit écrire. Aucun accès réseau ici.
  */
 import { normalize } from '@devine-mon-mot/dict';
-import { coeursPour, type EndReason, type HostMessage } from '@devine-mon-mot/shared';
+import { coeursPour, essaisPour, type EndReason, type HostMessage } from '@devine-mon-mot/shared';
 
 export type Role = 'host' | 'guest';
 export const other = (r: Role): Role => (r === 'host' ? 'guest' : 'host');
@@ -38,8 +38,18 @@ export interface PartieOptions {
   niveau: NiveauMots;
   /** Temps de réflexion par coup, en secondes (0 = sans limite). */
   delai: number;
+  /** Essais limités pour proposer un mot entier (absent = illimité, comme avant 1.3). */
+  essais?: boolean;
+  /** La voix annonce aussi les mensonges (à n'activer que si l'adversaire n'est pas à côté). */
+  voixMensonges?: boolean;
 }
-export const OPTIONS_PAR_DEFAUT: PartieOptions = { langue: 'fr', niveau: 'standards', delai: 0 };
+export const OPTIONS_PAR_DEFAUT: PartieOptions = { langue: 'fr', niveau: 'standards', delai: 0, essais: true, voixMensonges: false };
+
+/** Essais de chaque joueur pour cette partie (0 = illimité). */
+export const essaisDe = (g: Pick<GameDoc, 'n' | 'options'>): number => (g.options?.essais ? essaisPour(g.n) : 0);
+/** Mots entiers ratés par un joueur pendant une manche (les « temps écoulé » ne comptent pas). */
+export const motsRates = (coups: readonly Coup[], by: Role, round: number): number =>
+  coups.filter((c) => c.round === round && c.by === by && c.kind === 'word' && !isPasse(c) && c.result && 'correct' in c.result && !c.result.correct).length;
 
 /** Coup « temps écoulé » : un mot d'une seule lettre, impossible pour une vraie proposition. */
 export const PASSE = 'Z';
@@ -169,6 +179,7 @@ export function replay(g: GameDoc, allCoups: Coup[], me: Role, secret: MySecret 
     if (g.premier) {
       add(`debut${round}`, { v: 1, t: 'start', yourTurn: g.premier === me });
       if (coeurs) add(`coeurs${round}`, { v: 1, t: 'coeurs', each: coeurs });
+      if (essaisDe(g)) add(`essais${round}`, { v: 1, t: 'essais', each: essaisDe(g) });
       turn = g.premier;
     }
     for (const c of coups) {

@@ -2,7 +2,7 @@
 
 > **À lire en premier**, par une personne ou par n'importe quel outil (Claude, ChatGPT, Cursor, VS Code, Android Studio…).
 > Ce fichier dit ce qu'est le projet, où tout se trouve, où on s'est arrêté et ce qui vient ensuite.
-> Mis à jour le 27/12/2026, à la **version 1.2.4**.
+> Mis à jour le 27/12/2026, à la **version 1.3.0**.
 
 ---
 
@@ -47,7 +47,7 @@
 
 ## 3. Où on s'est arrêté
 
-**Version 1.2.4, publiée le 27/12/2026** (voix enregistrées ; 1.2.3 : sons plus forts et réglage du volume ; 1.2.2 : musique audible, voix du téléphone dans l'appli Android, « À toi de jouer » dit à voix haute).
+**Version 1.3.0, publiée le 27/12/2026** (sens des mots, voix des mensonges en option, essais limités ; 1.2.4 : voix enregistrées ; 1.2.3 : sons plus forts et réglage du volume ; 1.2.2 : musique audible, voix du téléphone dans l'appli Android, « À toi de jouer » dit à voix haute).
 - L'APK et le .exe sont sur la page de téléchargement et dans `livraisons\android` et `livraisons\windows`.
 - Un premier test réel à deux a eu lieu avec la 1.1. Ses retours ont donné la 1.2.
 - Le test de la 1.2 sur de vrais téléphones **reste à faire**.
@@ -72,7 +72,7 @@
 | Apparence | 4 styles (Papier, Bois, Plat, Pâte à modeler) × clair, sombre ou automatique ; un écran par réglage | ✅ 144 captures + 180 captures téléphones, sans débordement |
 | Administration | Connectés, actifs, comptes, duels, abandons, appareils, versions, problèmes signalés | ✅ émulateurs |
 | Sauvegarde | Export et import en .json, copie de sécurité automatique | ✅ parcours |
-| Fabrication des applis | GitHub Actions fabrique le .exe et l'APK signé, puis les publie | ✅ versions 1.1.0 à 1.2.4 |
+| Fabrication des applis | GitHub Actions fabrique le .exe et l'APK signé, puis les publie | ✅ versions 1.1.0 à 1.3.0 |
 
 **Chiffres des tests :**
 - 93 tests du jeu ;

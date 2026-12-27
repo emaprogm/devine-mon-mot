@@ -29,7 +29,7 @@ import type {
   StateMsg,
 } from './protocol.js';
 import type { Random } from './random.js';
-import { coeursPour } from './protocol.js';
+import { coeursPour, essaisPour } from './protocol.js';
 
 /** Un message à envoyer à un joueur précis. */
 export interface Outgoing {
@@ -58,11 +58,15 @@ export interface PlayerState {
   coeurs: number;
   /** Lettres sur lesquelles ce joueur a menti pendant la manche. */
   lies: string[];
+  /** Mots entiers que ce joueur peut encore proposer (essais limités). */
+  essais: number;
 }
 
 export interface GameOptions {
   /** Variante « cœurs de mensonge ». */
   coeurs?: boolean;
+  /** Essais limités : nombre de mots entiers proposables (essaisPour). */
+  essais?: boolean;
   /** « 100 % français » : les mots d'origine anglaise sont refusés. */
   pur?: boolean;
   code: string;
@@ -85,6 +89,8 @@ export class Game {
   private startedAt = 0;
   /** Cœurs de chaque joueur au début d'une manche (0 = variante désactivée). */
   readonly coeursStart: number;
+  /** Essais de chaque joueur au début d'une manche (0 = illimité). */
+  readonly essaisStart: number;
   /** Lettre demandée qui attend la réponse du propriétaire du mot. */
   pending: { asker: string; letter: string; seq: number } | null = null;
   private readonly dictionary: Dictionary;
@@ -101,6 +107,7 @@ export class Game {
     this.now = options.now ?? Date.now;
     this.createdAt = this.now();
     this.coeursStart = options.coeurs ? coeursPour(options.n) : 0;
+    this.essaisStart = options.essais ? essaisPour(options.n) : 0;
   }
 
   /** Ajoute un joueur ; le second fait passer la partie au choix des mots. */
@@ -211,6 +218,7 @@ export class Game {
     const guess = normalize(word.trim());
     if (!/^[A-Z]+$/.test(guess)) return [this.error(id, 'badMessage')];
     if (guess.length !== this.n) return [this.error(id, 'wrongLength')];
+    if (this.essaisStart > 0 && me.essais <= 0) return [this.error(id, 'noAttempts')];
 
     me.lastSeq = seq;
     me.moves++;
@@ -223,6 +231,7 @@ export class Game {
       correct,
       seq,
     }));
+    if (!correct && this.essaisStart > 0) me.essais--;
     if (correct) {
       me.revealed = [...guess];
       return [...out, ...this.finish(me.id, 'found')];
@@ -266,6 +275,7 @@ export class Game {
         wantsRematch: false,
         coeurs: this.coeursStart,
         lies: [],
+        essais: this.essaisStart,
       });
     }
     this.pending = null;
@@ -315,6 +325,7 @@ export class Game {
       wantsRematch: false,
       coeurs: this.coeursStart,
       lies: [],
+      essais: this.essaisStart,
     };
   }
 
@@ -328,6 +339,7 @@ export class Game {
       msg: { v: 1, t: 'start', yourTurn: p.id === first.id },
     }));
     if (this.coeursStart > 0) for (const p of this.players) out.push({ to: p.id, msg: { v: 1, t: 'coeurs', each: this.coeursStart } });
+    if (this.essaisStart > 0) for (const p of this.players) out.push({ to: p.id, msg: { v: 1, t: 'essais', each: this.essaisStart } });
     return out;
   }
 

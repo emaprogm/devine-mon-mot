@@ -400,3 +400,10 @@ html.android .ecran { padding-top: calc(16px + env(safe-area-inset-top, 0px)); p
 /* Interrupteurs : zone de toucher agrandie (44 px) sans changer leur dessin. */
 .inter { position: relative; }
 .inter::after { content: ''; position: absolute; inset: -6px -4px; }
+
+/* 1.3 : sens des mots, essais */
+.sens { text-align: left; }
+.sens .sens-nature { margin: 4px 0 0; font-weight: 600; font-size: 14px; }
+.sens .sens-liste { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.4; }
+.sens .sens-exemple { margin: 0; font-style: italic; }
+.compteur-essais { color: var(--couleur-ink-2, inherit); }

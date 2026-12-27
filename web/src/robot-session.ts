@@ -62,6 +62,8 @@ export interface LocalOptions {
   robotName: string;
   /** Variante cœurs de mensonge. */
   coeurs?: boolean;
+  /** Essais limités pour proposer un mot entier. */
+  essais?: boolean;
   /** « 100 % français » et niveau des mots (mot du robot). */
   pur?: boolean;
   niveau?: Niveau;
@@ -86,6 +88,7 @@ export class LocalSession implements Session {
       dictionary: o.dictionary,
       random: o.random ?? Math.random,
       coeurs: o.coeurs ?? false,
+      essais: o.essais ?? false,
       pur: o.pur ?? false,
     });
     this.words = o.dictionary.normalizedWords(o.n);
@@ -172,7 +175,7 @@ export class LocalSession implements Session {
   private async botPlays(): Promise<void> {
     const me = this.game.player(BOT);
     if (!me || this.closed || this.game.turn !== BOT) return;
-    const move = await this.o.brain({
+    let move = await this.o.brain({
       level: this.o.level,
       knowledge: { revealed: me.revealed, played: me.played, wrongWords: this.wrongWords },
       ...(!this.wordsSent && { words: this.words }),
@@ -180,6 +183,13 @@ export class LocalSession implements Session {
     });
     this.wordsSent = true;
     if (this.closed || this.game.turn !== BOT) return;
+    // Plus d'essai : le robot demande une lettre à la place du mot.
+    if (move.kind === 'word' && this.game.essaisStart > 0 && me.essais <= 0) {
+      const letters = 'EASITNRULODCPMVQFBGHJXYZWK';
+      const free = [...letters].find((l) => !me.played.includes(l))
+        ?? [...letters].find((l) => !me.revealed.includes(l)) ?? 'E';
+      move = { kind: 'letter', letter: free };
+    }
     this.botSeq++;
     if (move.kind === 'word') this.wrongWords.push(move.word);
     else this.asked[move.letter] = (this.asked[move.letter] ?? 0) + 1;

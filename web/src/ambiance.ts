@@ -34,7 +34,7 @@ export function volume(v: keyof typeof NIVEAU): void {
 // Elles passent par le même chemin que les sons : elles marchent partout où le son marche,
 // y compris dans l'appli Android, qui n'a pas de synthèse vocale.
 export const voixDisponible = typeof AudioContext !== 'undefined';
-export type Phrase = 'tour' | 'temps-moi' | 'temps-lui' | 'demasque-lui' | 'demasque-moi' | 'oui' | 'non'
+export type Phrase = 'tour' | 'joue' | 'temps-moi' | 'temps-lui' | 'demasque-lui' | 'demasque-moi' | 'oui' | 'non'
   | 'mensonge-0' | 'mensonge-1' | 'mensonge-2' | 'chaud' | 'gagne' | 'quitte' | 'perdu' | 'voix-on' | 'essai' | `demande-${string}`;
 /** Phrase « Ton adversaire demande s'il y a la lettre … » pour une lettre (A à Z, Ñ). */
 export const demande = (lettre: string): Phrase => `demande-${lettre === 'Ñ' ? 'NN' : lettre.toUpperCase()}`;

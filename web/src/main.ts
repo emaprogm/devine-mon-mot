@@ -7,10 +7,11 @@ import './styles/tokens.css';
 import './styles/app.css';
 import { Dictionary, normalize, type DictFile } from '@devine-mon-mot/dict';
 import type { GameDoc, PartieOptions } from './duel/logic.js';
-import { coeursPour, type HostMessage } from '@devine-mon-mot/shared';
+import { coeursPour, essaisPour, type HostMessage } from '@devine-mon-mot/shared';
 import { h, mount } from './dom.js';
 import { t } from './i18n.js';
 import { LocalSession, workerBrain, type BotBrain } from './robot-session.js';
+import { oublierSens, sensDe } from './definitions.js';
 import { bruit, demande, musique, musiqueEnCours, parler, prechargerVoix, reveillerAudio, taire, voixDisponible, volume, type Bruit, type Phrase } from './ambiance.js';
 import { formatDuration, initialView, letterStatus, reduce, type GameView } from './state.js';
 import { STYLES, Store, stats, type Langue, type Level, type NiveauMots, type StyleName, type Theme } from './data/store.js';
@@ -20,7 +21,7 @@ import type { Cloud, SyncState } from './sync/cloud.js';
 import type { DuelSession } from './duel/session.js';
 import type { AdminStats } from './sync/admin.js';
 
-export const VERSION = '1.2.4';
+export const VERSION = '1.3.0';
 
 type Route = 'E1' | 'E2' | 'R1' | 'D1' | 'D2' | 'D3' | 'J' | 'J4' | 'A1' | 'A2' | 'A3' | 'S1' | 'ADM' | 'C1' | 'A2S' | 'A2T' | 'A2O' | 'A2R' | 'A2B' | 'S2';
 
@@ -61,6 +62,10 @@ let duelCode = '';
 let nameError: string | null = null;
 let notice: { type: 'succes' | 'erreur' | 'info'; text: string } | null = null;
 let confirmQuit = false;
+/** Fenêtre d'avertissement avant d'activer la voix des mensonges. */
+let confirmVoixMensonges = false;
+/** Mot dont on a demandé le sens avant de le choisir (écran J1). */
+let sensDemande = '';
 /** Petite annonce animée en haut de la partie (emoji + texte). */
 let toast: { emoji: string; text: string; kind: 'bon' | 'mauvais' | 'chaud' } | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -88,7 +93,7 @@ async function loadDict(l: Langue): Promise<Dictionary> {
 
 // ---------- Options de la partie en cours ----------
 interface Partie extends PartieOptions { coeurs: boolean }
-let partie: Partie = { langue: 'fr', niveau: 'standards', delai: 0, coeurs: true };
+let partie: Partie = { langue: 'fr', niveau: 'standards', delai: 0, coeurs: true, essais: true, voixMensonges: false };
 /** Duel : avatars des deux joueurs, lus dans la partie en ligne. */
 let duelAvatars: { me?: string; them?: string } = {};
 /** Écran où revenir après la connexion. */
@@ -110,7 +115,8 @@ const texteDelai = (d: number) => (d ? `${d / 60} min par coup` : 'sans limite d
 function resumePartie(n: number): string {
   const l = LANGUES.find((x) => x.value === partie.langue)?.text ?? 'Français';
   const niv = NIVEAUX_MOTS.find((x) => x.value === partie.niveau)?.text.toLowerCase() ?? '';
-  return [`${n} lettres`, l, `mots ${niv}`, texteDelai(partie.delai), partie.coeurs ? 'cœurs de mensonge' : 'sans mensonge'].join(' · ');
+  return [`${n} lettres`, l, `mots ${niv}`, texteDelai(partie.delai), partie.coeurs ? 'cœurs de mensonge' : 'sans mensonge',
+    partie.essais ? `${essaisPour(n)} essais pour le mot` : 'essais illimités', partie.coeurs && partie.voixMensonges ? 'voix des mensonges' : null].filter(Boolean).join(' · ');
 }
 
 // ---------- Temps de réflexion ----------
@@ -209,14 +215,14 @@ async function startRobot(): Promise<void> {
   nameError = null;
   const r = store.reglages();
   try { dictionary = await loadDict(r.langue); } catch { notice = { type: 'erreur', text: 'Le dictionnaire de cette langue n’a pas pu être chargé.' }; render(); return; }
-  partie = { langue: r.langue, niveau: r.niveauMots, delai: r.delai, coeurs: r.coeurs };
+  partie = { langue: r.langue, niveau: r.niveauMots, delai: r.delai, coeurs: r.coeurs, essais: r.essais, voixMensonges: r.voixMensonges };
   leaveGame();
   brain ??= workerBrain();
   view = initialView('robot', r.n);
-  saved = false; draftWord = ''; draftGuess = ''; cheatBy = null; mode = 'robot';
+  saved = false; draftWord = ''; draftGuess = ''; cheatBy = null; mode = 'robot'; sensDemande = '';
   suggestions = pickSuggestions(r.n);
   toast = null;
-  session = new LocalSession({ n: r.n, level: r.level, dictionary, brain, listener: onMessage, robotName: t('robot.name'), coeurs: r.coeurs,
+  session = new LocalSession({ n: r.n, level: r.level, dictionary, brain, listener: onMessage, robotName: t('robot.name'), coeurs: r.coeurs, essais: r.essais,
     pur: r.langue === 'fr-pur', niveau: r.niveauMots });
   go('J');
 }
@@ -266,11 +272,14 @@ function onMessage(msg: HostMessage): void {
       playSound(hit ? 'found' : 'missed', r.sounds);
       if (hit && view.phase === 'playing') annonce('🎉', `Bien joué ! Le ${msg.letter} est dans le mot de ${opp}.`, 'bon', 'oui');
       else if (!hit) parler('non', r.voix);
+    } else if (!view.coeurs && msg.by === 'opponent') {
+      playSound(hit ? 'missed' : 'found', r.sounds);
+      parler('joue', r.voix);
     } else if (view.myLies > before.myLies) {
       playSound('lie', r.sounds);
       const left = view.coeurs - view.myLies;
       const fois = view.myLies > 1 ? `${view.myLies} fois` : 'une fois';
-      annonce('🤫', `Mensonge réussi sur le ${msg.letter} ! Tu as menti ${fois}. ${left ? `Il te reste ${left} ${left > 1 ? 'cœurs' : 'cœur'}.` : 'Plus de cœur : tu devras dire la vérité.'}`, 'chaud', `mensonge-${Math.min(Math.max(left, 0), 2)}` as Phrase);
+      annonce('🤫', `Mensonge réussi sur le ${msg.letter} ! Tu as menti ${fois}. ${left ? `Il te reste ${left} ${left > 1 ? 'cœurs' : 'cœur'}.` : 'Plus de cœur : tu devras dire la vérité.'}`, 'chaud', partie.voixMensonges ? `mensonge-${Math.min(Math.max(left, 0), 2)}` as Phrase : undefined);
     } else {
       playSound(hit ? 'missed' : 'found', r.sounds);
     }
@@ -283,6 +292,7 @@ function onMessage(msg: HostMessage): void {
   // Changement de tour annoncé à voix haute (après la phrase précédente, sans la couper).
   if (view.phase === 'playing' && view.yourTurn && (!before.yourTurn || before.phase !== 'playing')) parler('tour', r.voix);
   if (msg.t === 'wordResult' && msg.by === 'you' && !msg.correct) playSound('missed', r.sounds);
+  if (msg.t === 'wordResult' && msg.by === 'opponent' && !msg.correct) parler('joue', r.voix);
   if (msg.t === 'wordResult' && msg.by === 'you') draftGuess = '';
   if (msg.t === 'end') {
     playSound(msg.winner === 'you' ? 'win' : 'lose', r.sounds);
@@ -395,7 +405,7 @@ function render(): void {
     }
   })();
   const focused = document.activeElement?.id;
-  mount(app, el, confirmQuit ? quitDialog() : null, confirmLogout ? logoutDialog() : null,
+  mount(app, el, confirmQuit ? quitDialog() : null, confirmVoixMensonges ? voixMensongesDialog() : null, confirmLogout ? logoutDialog() : null,
     route === 'J' && view?.question && view.phase === 'playing' && !confirmQuit ? questionDialog() : null,
     route === 'J' && toast && view?.phase === 'playing' ? toastEl() : null);
   if (focused) (document.getElementById(focused) as HTMLInputElement | null)?.focus();
@@ -481,6 +491,48 @@ function coeursOption(on: boolean, n: number): HTMLElement {
     h('p', { class: 't-aide', style: 'font-size:12px' }, on ? `${k} ${k > 1 ? 'cœurs' : 'cœur'} chacun avec ${n} lettres : tu peux mentir ${k > 1 ? `${k} fois` : 'une fois'} en disant « non ».` : 'Partie classique : toutes les réponses sont vraies.'));
 }
 
+function essaisOption(on: boolean, n: number): HTMLElement {
+  const k = essaisPour(n);
+  return h('div', { class: 'panneau plat', style: 'gap:6px;padding:12px 16px' },
+    reglage('Essais limités', on, (essais) => { store.setReglages({ essais }); render(); }, ['Activés', 'Désactivés']),
+    h('p', { class: 't-aide', style: 'font-size:12px' }, on ? `${k} essais chacun avec ${n} lettres pour proposer le mot entier. Ensuite, on continue avec des lettres.` : 'On peut proposer le mot entier autant de fois qu’on veut.'));
+}
+
+function voixMensongesOption(r: ReturnType<typeof store.reglages>): HTMLElement | null {
+  if (!r.coeurs) return null;
+  return h('div', { class: 'panneau plat', style: 'gap:6px;padding:12px 16px' },
+    reglage('Voix des mensonges', r.voixMensonges, (on) => { if (on) confirmVoixMensonges = true; else store.setReglages({ voixMensonges: false }); render(); }, ['Activée', 'Désactivée']),
+    h('p', { class: 't-aide', style: 'font-size:12px' }, r.voixMensonges ? 'La voix dit aussi quand tu mens et combien de cœurs il te reste.' : 'La voix annonce les tours et les réponses, mais jamais tes mensonges.'));
+}
+
+function voixMensongesDialog(): HTMLElement {
+  return h('div', { class: 'voile', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'vm-titre' },
+    h('div', { class: 'panneau' }, h('h2', { class: 't-titre', id: 'vm-titre', style: 'font-size:20px' }, '⚠️ Voix des mensonges'),
+      h('p', { style: 'margin:0' }, 'Attention, tu es en train d’activer la voix pour les mensonges : elle dira à voix haute quand tu mens et combien de cœurs il te reste.'),
+      h('p', { style: 'margin:0;font-weight:600' }, 'Assure-toi que ton adversaire est loin de toi, ou qu’il n’est pas dans la même pièce que toi.'),
+      h('div', { class: 'ligne', style: 'justify-content:flex-end;flex-wrap:wrap' },
+        btn('secondaire', 'Annuler', () => { confirmVoixMensonges = false; render(); }),
+        btn('principal', 'Activer', () => { confirmVoixMensonges = false; store.setReglages({ voixMensonges: true }); render(); }))));
+}
+
+/** Sens d'un mot (Wiktionnaire), mis à jour sur place quand la réponse arrive. */
+function panneauSens(mot: string, titre: string): HTMLElement {
+  const id = `sens-${mot.toLowerCase().replace(/[^a-zà-ÿñ]/g, '')}`;
+  const langue = partie.langue;
+  const remplacer = () => document.getElementById(id)?.replaceWith(construire());
+  function construire(): HTMLElement {
+    const e = sensDe(mot, langue, remplacer);
+    const corps: (HTMLElement | null)[] = e.etat === 'attente' ? [h('p', { class: 't-aide' }, 'Je cherche le sens du mot…')]
+      : e.etat === 'ok' ? e.fiche.sens.flatMap((s) => [h('p', { class: 'sens-nature' }, s.nature), h('ol', { class: 'sens-liste' }, ...s.definitions.map((d) => h('li', {}, d))),
+        s.exemple ? h('p', { class: 't-aide sens-exemple' }, `Exemple : « ${s.exemple} »`) : null])
+      : e.etat === 'absent' ? [h('p', { class: 't-aide' }, 'Pas de définition trouvée pour ce mot dans le Wiktionnaire.')]
+      : [h('p', { class: 't-aide' }, 'Le sens n’a pas pu être chargé : il faut Internet.'), btn('discret', 'Réessayer', () => { oublierSens(mot, langue); remplacer(); })];
+    return h('section', { class: 'panneau plat sens', id, style: 'gap:6px;width:100%' }, h('p', { class: 't-libelle' }, `📖 ${titre}`), ...corps,
+      e.etat === 'ok' ? h('p', { class: 't-aide', style: 'font-size:11px;margin:0' }, 'Source : Wiktionnaire (licence CC BY-SA).') : null);
+  }
+  return construire();
+}
+
 function R1(): HTMLElement {
   const r = store.reglages();
   return screen({ title: t('setup.robotTitle'), pc: 'nav' }, form('Choisis ta partie', [
@@ -488,6 +540,8 @@ function R1(): HTMLElement {
     options(t('setup.level'), LEVELS, r.level, (level) => { store.setReglages({ level }); render(); }),
     ...optionsPartie(r),
     coeursOption(r.coeurs, r.n),
+    voixMensongesOption(r),
+    essaisOption(r.essais, r.n),
     nameField('Retenu pour la prochaine partie.'),
     notice && route === 'R1' ? bandeau(notice.type, notice.text) : null,
   ], { text: t('setup.start'), onClick: () => void startRobot() }));
@@ -513,6 +567,8 @@ function D1(): HTMLElement {
     options(t('setup.length'), LENGTHS, r.n, (n) => { store.setReglages({ n }); render(); }),
     ...optionsPartie(r),
     coeursOption(r.coeurs, r.n),
+    voixMensongesOption(r),
+    essaisOption(r.essais, r.n),
     nameField(),
     h('div', { class: 'panneau discret plat' }, h('p', { style: 'margin:0;font-size:14px' }, 'Tu recevras un code de 4 lettres à donner à ton ami. Il verra ces options en arrivant. Chacun joue sur son appareil, avec un compte et Internet.')),
     needAccount(),
@@ -537,7 +593,7 @@ async function startDuel(code: string, known?: GameDoc | null): Promise<boolean>
   try { dictionary = await loadDict(partie.langue); } catch { return false; }
   leaveGame();
   duelAvatars = {};
-  mode = 'duel'; saved = false; draftWord = ''; draftGuess = ''; cheatBy = null;
+  mode = 'duel'; saved = false; draftWord = ''; draftGuess = ''; cheatBy = null; sensDemande = '';
   view = initialView('duel', g.n);
   suggestions = [];
   duelCode = code;
@@ -566,7 +622,7 @@ async function createGame(): Promise<void> {
   try {
     const m = await loadDuel();
     const r = store.reglages();
-    const code = await m.createDuel(cloud.db, cloud.user.uid, name, r.n, r.coeurs, { langue: r.langue, niveau: r.niveauMots, delai: r.delai }, store.profil().avatar);
+    const code = await m.createDuel(cloud.db, cloud.user.uid, name, r.n, r.coeurs, { langue: r.langue, niveau: r.niveauMots, delai: r.delai, essais: r.essais, voixMensonges: r.coeurs && r.voixMensonges }, store.profil().avatar);
     await startDuel(code);
     busy = false;
     go('D2');
@@ -639,6 +695,7 @@ function J1(): HTMLElement {
     left.append(
       h('div', { class: 'panneau centre' }, h('p', { class: 't-libelle' }, 'Ton mot'), cases([...accepted.toUpperCase()], 'L')),
       bandeau('succes', `Mot accepté. ${opp} ne le verra pas avant la fin.`),
+      panneauSens(accepted, `Le sens de ton mot, ${accepted.toUpperCase()}`),
       h('div', { class: 'attente', style: 'margin-top:auto' }, chargement(true), h('span', {}, t('choose.waitOpponent', { name: opp }))));
     return screen({ title: 'Ton mot secret', back: { text: 'Quitter', onClick: () => { confirmQuit = true; render(); } }, pc: { text: 'Quitter', onClick: () => { confirmQuit = true; render(); } } },
       h('main', { class: 'contenu haut' }, left));
@@ -652,6 +709,8 @@ function J1(): HTMLElement {
   const right = h('div', { class: 'col', style: 'gap:14px;--fb:400px' },
     h('div', { class: 'panneau saisie', style: 'gap:14px' }, h('h3', { class: 't-titre pc-seul', style: 'font-size:20px' }, 'ou écris ton mot'), input.el,
       btn('principal', t('choose.validate'), () => sendWord(draftWord), { plein: true }),
+      btn('discret', '📖 Voir le sens de ce mot', () => { sensDemande = draftWord.trim(); render(); }, { plein: true }),
+      sensDemande ? panneauSens(sensDemande, `Le sens de ${sensDemande.toUpperCase()}`) : null,
       h('p', { class: 't-aide pc-seul' }, 'Astuce : tape directement au clavier, puis Entrée.')),
     v.opponentReady ? h('p', { class: 't-aide t-centre tel-seul' }, t('choose.opponentReady', { name: opp })) : null,
     v.opponentReady ? h('div', { class: 'pc-seul' }, bandeau('succes', t('choose.opponentReady', { name: opp }))) : null);
@@ -676,7 +735,10 @@ function J2(): HTMLElement {
   msg.classList.add('a-bandeau');
   const guess = champ({ id: 'mot-entier', label: t('play.tryWordLabel'), hideLabel: true, value: draftGuess, placeholder: t('play.tryWord'), max: 20, upper: true,
     onInput: (x) => { draftGuess = x; }, onEnter: guessWord });
-  guess.input.disabled = !v.yourTurn || !!v.waiting;
+  const essaisReste = v.essais ? Math.max(0, v.essais - v.myWrongWords) : null;
+  guess.input.disabled = !v.yourTurn || !!v.waiting || essaisReste === 0;
+  const essaisTxt = essaisReste === null ? null : h('p', { class: 't-aide compteur-essais', style: 'margin:4px 0 0;font-size:12px' },
+    essaisReste ? `Essais pour le mot : ${essaisReste} sur ${v.essais}` : 'Plus d’essai pour le mot : continue avec des lettres.');
   const attente = v.waiting ? h('div', { class: 'attente', role: 'status' }, h('span', { class: 'points', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), `${opp} réfléchit à sa réponse pour le ${v.waiting}…`) : null;
   const coeursAdv = v.coeurs ? coeursLigne(v.coeurs, v.coeurs, `cœurs de mensonge de ${opp} (cachés)`, true) : null;
   const reste = Math.max(0, v.coeurs - v.myLies);
@@ -695,7 +757,7 @@ function J2(): HTMLElement {
         h('div', { class: 'ligne', style: 'gap:6px' }, chrono, musiqueBtn)),
       h('section', { class: `a-adverse groupe${v.hot ? '' : ''}`, style: 'gap:8px' }, h('h2', { class: 't-libelle' }, t('play.guessTitle', { name: opp })), cases(v.me.revealed, 'L', 'g8-pc'), coeursAdv),
       attente ?? msg,
-      h('div', { class: 'ligne a-proposer' }, h('div', { class: 'grand' }, guess.el), btn('principal', t('play.propose'), guessWord, { disabled: !v.yourTurn || v.sending })),
+      h('div', { class: 'ligne a-proposer' }, h('div', { class: 'grand' }, guess.el, essaisTxt), btn('principal', t('play.propose'), guessWord, { disabled: !v.yourTurn || v.sending || essaisReste === 0 })),
       kb,
       h('p', { class: 't-aide a-astuce' }, 'Au clavier : tape une lettre pour la jouer, ou écris le mot puis Entrée.'),
       h('div', { class: 'pousse' }),
@@ -735,7 +797,9 @@ function J3(): HTMLElement {
         cheatBy ? bandeau('erreur', `Les réponses de ${cheatBy} ne correspondent pas à son mot : cette partie n’est pas valable et ne compte pas.`) : null,
         h('div', { class: 'panneau centre', style: 'width:100%;gap:8px' }, h('p', { class: 't-libelle' }, t('result.theirWord')), cases([...end.opponentWord.toUpperCase()], 'L', 'g8-pc')),
         h('div', { class: 'panneau discret plat centre', style: 'width:100%;gap:8px' }, h('p', { class: 't-libelle' }, t('result.yourWord')),
-          cases([...end.yourWord.toUpperCase()], 'S'))),
+          cases([...end.yourWord.toUpperCase()], 'S')),
+        end.opponentWord ? panneauSens(end.opponentWord, `Le sens de ${end.opponentWord.toUpperCase()}`) : null,
+        end.yourWord ? panneauSens(end.yourWord, `Le sens de ton mot, ${end.yourWord.toUpperCase()}`) : null),
       h('div', { class: 'col remplit', style: 'gap:12px;--fb:320px;width:100%' },
         v.lies ? liesPanel(v.lies, opp) : null,
         h('div', { class: 'tuiles pc-col' }, tuile(String(end.yourMoves), 'coups (toi)'), tuile(String(end.opponentMoves), `coups (${opp})`), tuile(formatDurationShort(end.durationMs), 'durée')),
@@ -788,6 +852,9 @@ function A1(): HTMLElement {
           'Langue des mots : français, 100 % français (sans les mots venus de l’anglais), anglais ou espagnol.',
           'Niveau des mots : simples, standards ou compliqués. Il change les mots proposés et celui du robot. Ton propre mot peut être n’importe quel mot du dictionnaire.',
           'Temps de réflexion : 1 ou 2 minutes par coup. Si le temps passe, tu passes ton tour ; pour une question, la vraie réponse part toute seule.',
+          'Essais limités : 2 essais pour proposer le mot entier avec 4 ou 5 lettres, 3 avec 6 lettres, 4 avec 7 lettres et plus. Ensuite, on continue avec des lettres.',
+          'Voix des mensonges : la voix annonce toujours les tours et les réponses. Si tu l’actives, elle dit aussi tes mensonges : à n’utiliser que si ton adversaire n’est pas à côté de toi.',
+          'À la fin de la partie, le sens des deux mots s’affiche (Wiktionnaire, avec Internet). Tu peux aussi voir le sens de ton mot avant de le choisir.',
           'En duel, c’est celui qui crée la partie qui choisit. Celui qui rejoint voit les options en arrivant.',
         ].map((x) => h('p', { style: 'margin:0' }, x))),
       h('div', { class: 'pousse tel-seul' }), btn('principal', 'Compris', back, { plein: true, extra: 'tel-seul' }))));

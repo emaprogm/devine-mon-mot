@@ -10,7 +10,7 @@ import {
   type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
 import type { Session } from '../robot-session.js';
-import { answer, commitText, coupId, finishes, liesOf, other, OPTIONS_PAR_DEFAUT, PASSE, replay, sha256, verify, type Coup, type GameDoc, type MySecret, type PartieOptions, type PlayerDoc, type Role } from './logic.js';
+import { answer, commitText, coupId, essaisDe, finishes, liesOf, motsRates, other, OPTIONS_PAR_DEFAUT, PASSE, replay, sha256, verify, type Coup, type GameDoc, type MySecret, type PartieOptions, type PlayerDoc, type Role } from './logic.js';
 
 export type DuelListener = (msg: HostMessage) => void;
 export interface DuelHooks { onCheat?: (name: string) => void; onProblem?: (text: string) => void; onGame?: (g: GameDoc) => void }
@@ -136,7 +136,9 @@ export class DuelSession implements Session {
     const hashOk = theirs.commit?.round === g.round && (await sha256(commitText(norm, rv.salt))) === theirs.commit.hash;
     const answersOk = verify(norm, this.coups, this.role!, g.round, g.coeurs ? coeursPour(g.n) : 0);
     const wordOk = this.dictionary.has(rv.word) && norm.length === g.n;
-    if (!hashOk || !answersOk || !wordOk) this.hooks.onCheat?.(theirs.name);
+    // Essais limités : l'autre n'a pas pu proposer plus de mots que permis.
+    const essaisOk = !essaisDe(g) || motsRates(this.coups, other(this.role!), g.round) <= essaisDe(g);
+    if (!hashOk || !answersOk || !wordOk || !essaisOk) this.hooks.onCheat?.(theirs.name);
   }
 
   private async act(a: ReturnType<typeof replay>['actions'][number], g: GameDoc): Promise<void> {
@@ -214,6 +216,11 @@ export class DuelSession implements Session {
           return;
         }
         if (!/^[A-Z]{1,10}$/.test(value)) { this.pendingMove = idx; return; }
+        if (msg.t === 'guessWord' && essaisDe(g) && motsRates(this.coups, this.role, g.round) >= essaisDe(g)) {
+          this.listener({ v: 1, t: 'error', code: 'noAttempts' });
+          this.pendingMove = idx;
+          return;
+        }
         const c: Coup = { round: g.round, idx, by: this.role, kind: msg.t === 'guessLetter' ? 'letter' : 'word', value, result: null, at: Date.now() };
         setDoc(doc(this.db, 'games', this.code, 'coups', coupId(g.round, idx)), c).catch(() => {
           this.pendingMove = idx;

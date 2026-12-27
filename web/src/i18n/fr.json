@@ -122,5 +122,6 @@
   "net.reconnecting": "Connexion perdue. Reconnexion en cours…",
   "net.reconnectingCountdown": "Reconnexion… encore {seconds} s pour revenir dans la partie.",
   "net.back": "Connexion retrouvée, la partie continue.",
-  "error.serverBusy": "Le serveur de jeu a trop de parties ouvertes. Réessaie dans quelques minutes."
+  "error.serverBusy": "Le serveur de jeu a trop de parties ouvertes. Réessaie dans quelques minutes.",
+  "error.noAttempts": "Tu n’as plus d’essai pour proposer un mot : continue avec des lettres."
 }

@@ -49,6 +49,10 @@ export interface GameView {
   coeurs: number;
   /** Mes mensonges déjà utilisés dans la manche. */
   myLies: number;
+  /** Essais limités : mots entiers proposables par joueur (0 = illimité). */
+  essais: number;
+  /** Mes mots entiers ratés dans la manche. */
+  myWrongWords: number;
   /** L'adversaire me demande cette lettre : à moi de répondre. */
   question: { letter: string; coeurs: number } | null;
   /** Ma lettre attend la réponse de l'adversaire. */
@@ -95,6 +99,8 @@ export function initialView(mode: Mode, n: number): GameView {
     reconnecting: null,
     coeurs: 0,
     myLies: 0,
+    essais: 0,
+    myWrongWords: 0,
     question: null,
     waiting: null,
     exposed: null,
@@ -144,6 +150,8 @@ export function reduce(v: GameView, msg: HostMessage): GameView {
         them: emptyBoard(v.n),
         coeurs: 0,
         myLies: 0,
+        essais: 0,
+        myWrongWords: 0,
         question: null,
         waiting: null,
         exposed: null,
@@ -196,6 +204,7 @@ export function reduce(v: GameView, msg: HostMessage): GameView {
       return {
         ...next,
         ...(mine ? { me: updated, nextSeq: msg.seq + 1 } : { them: updated }),
+        myWrongWords: v.myWrongWords + (mine && !msg.correct ? 1 : 0),
         announce: announce || v.announce,
       };
     }
@@ -267,6 +276,8 @@ export function reduce(v: GameView, msg: HostMessage): GameView {
       return v;
     case 'coeurs':
       return { ...next, coeurs: msg.each, myLies: 0 };
+    case 'essais':
+      return { ...next, essais: msg.each, myWrongWords: 0 };
     case 'letterAsked':
       return { ...next, question: { letter: msg.letter, coeurs: msg.coeurs }, announce: `${name(v)} demande s’il y a un ${msg.letter} dans ton mot.` };
     case 'waitingAnswer':

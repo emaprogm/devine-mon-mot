@@ -140,6 +140,7 @@ const HOST_SCHEMAS = {
   error: { code: isOneOf(ERROR_CODES) },
   pong: {},
   coeurs: { each: isInt(0, 3) },
+  essais: { each: isInt(0, 10) },
   letterAsked: { letter: isLetter, coeurs: isInt(0, 3) },
   waitingAnswer: { letter: isLetter },
   mensonges: { yours: isLetters, theirs: isLetters },
