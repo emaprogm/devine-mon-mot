@@ -11,7 +11,7 @@ import { coeursPour, type HostMessage } from '@devine-mon-mot/shared';
 import { h, mount } from './dom.js';
 import { t } from './i18n.js';
 import { LocalSession, workerBrain, type BotBrain } from './robot-session.js';
-import { bruit, dire, musique, musiqueEnCours, reveillerAudio, taire, voixDisponible, type Bruit } from './ambiance.js';
+import { bruit, dire, musique, musiqueEnCours, reveillerAudio, taire, voixDisponible, volume, type Bruit } from './ambiance.js';
 import { formatDuration, initialView, letterStatus, reduce, type GameView } from './state.js';
 import { STYLES, Store, stats, type Langue, type Level, type NiveauMots, type StyleName, type Theme } from './data/store.js';
 import { avatarEl, ligneMenu, bandeau, btn, carteJoueur, carteStyle, cases, champ, chargement, entete, entetePc, logo, NOMS_STYLES, options, qr, reglage, touche, tuile } from './ui.js';
@@ -20,7 +20,7 @@ import type { Cloud, SyncState } from './sync/cloud.js';
 import type { DuelSession } from './duel/session.js';
 import type { AdminStats } from './sync/admin.js';
 
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 
 type Route = 'E1' | 'E2' | 'R1' | 'D1' | 'D2' | 'D3' | 'J' | 'J4' | 'A1' | 'A2' | 'A3' | 'S1' | 'ADM' | 'C1' | 'A2S' | 'A2T' | 'A2O' | 'A2R' | 'A2B' | 'S2';
 
@@ -104,6 +104,7 @@ const NIVEAUX_MOTS: { value: NiveauMots; text: string; aide: string }[] = [
   { value: 'standards', text: 'Standards', aide: 'Des mots connus, un peu moins courants.' },
   { value: 'compliques', text: 'Compliqués', aide: 'Des mots rares : pour les champions.' },
 ];
+const VOLUMES = [{ value: 'doux' as const, text: 'Doux' }, { value: 'normal' as const, text: 'Normal' }, { value: 'fort' as const, text: 'Fort' }];
 const DELAIS = [{ value: 0, text: 'Sans limite' }, { value: 60, text: '1 minute' }, { value: 120, text: '2 minutes' }];
 const texteDelai = (d: number) => (d ? `${d / 60} min par coup` : 'sans limite de temps');
 function resumePartie(n: number): string {
@@ -147,6 +148,7 @@ function passTurn(): void {
 
 // ---------- Sons des boutons, et audio débloqué au premier toucher ----------
 document.addEventListener('pointerdown', () => {
+  volume(store.reglages().volume ?? 'fort');
   reveillerAudio();
   const r = store.reglages();
   if (route === 'J' && view?.phase === 'playing' && r.musique && !musiqueEnCours()) musique(true, view.hot);
@@ -850,8 +852,10 @@ function A2O(): HTMLElement {
       reglage('Sons des boutons', r.clics, (clics) => { store.setReglages({ clics }); render(); }),
       reglage('Musique de fond', r.musique, (musiqueOn) => { store.setReglages({ musique: musiqueOn }); render(); }, ['Activée', 'Désactivée']),
       voixDisponible ? reglage('Voix', r.voix, (voix) => { store.setReglages({ voix }); if (voix) dire('La voix est activée.', true, true); render(); }, ['Activée', 'Désactivée']) : null,
+      options('Volume des sons et de la musique', VOLUMES, r.volume, (v) => { store.setReglages({ volume: v }); volume(v); reveillerAudio(); playSound('found', true); render(); }),
       canVibrate ? reglage('Vibrations', r.vibrations, (vibrations) => { store.setReglages({ vibrations }); render(); }) : null),
     h('p', { class: 't-aide' }, 'La musique joue pendant la partie et accélère quand ça devient chaud. Tu peux aussi la couper pendant la partie avec le bouton 🎵.'),
+    h('p', { class: 't-aide' }, 'Le volume de la voix suit les boutons de volume du téléphone.'),
     voixDisponible ? null : h('p', { class: 't-aide' }, 'La voix n’est pas disponible sur cet appareil : les annonces s’affichent à l’écran.'),
     btn('secondaire', 'Essayer les sons', () => { reveillerAudio(); playSound('found', true); setTimeout(() => playSound('win', true), 400); if (r.voix) dire('Bien joué, tu as trouvé une lettre !', true, true); musique(false); musique(r.musique); setTimeout(() => { if (route !== 'J') musique(false); }, 4000); }, { plein: true }));
 }

@@ -4,10 +4,30 @@
  * Tout est facultatif : si l'appareil ne sait pas faire, le jeu continue en silence.
  */
 let ctx: AudioContext | null = null;
+/** Sortie commune : volume réglable, puis un compresseur qui fait sonner fort sans saturer. */
+let sortie: GainNode | null = null;
+const NIVEAU = { doux: 0.45, normal: 0.8, fort: 1.4 } as const;
+let niveau: number = NIVEAU.fort;
 const audio = (): AudioContext | null => {
   if (typeof AudioContext === 'undefined') return null;
-  try { ctx ??= new AudioContext(); if (ctx.state === 'suspended') void ctx.resume(); return ctx; } catch { return null; }
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
+    if (!sortie) {
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.15;
+      sortie = ctx.createGain();
+      sortie.gain.value = niveau;
+      sortie.connect(comp).connect(ctx.destination);
+    }
+    return ctx;
+  } catch { return null; }
 };
+/** Change le volume des sons et de la musique. */
+export function volume(v: keyof typeof NIVEAU): void {
+  niveau = NIVEAU[v] ?? NIVEAU.fort;
+  if (sortie && ctx) sortie.gain.setTargetAtTime(niveau, ctx.currentTime, 0.05);
+}
 
 // ---------- Voix ----------
 /** Pont vers la voix du téléphone, ajouté par l'appli Android (la WebView n'a pas de synthèse vocale). */
@@ -58,12 +78,13 @@ const NOTES: Record<Bruit, [number, number][]> = {
   lie: [[392, 0.1], [311, 0.1], [262, 0.22]],
   exposed: [[784, 0.08], [622, 0.08], [784, 0.08], [622, 0.2]],
   hot: [[440, 0.08], [554, 0.08], [659, 0.08], [880, 0.2]],
-  clic: [[1200, 0.03]],
-  touche: [[900, 0.04]],
-  tic: [[1500, 0.05]],
+  clic: [[1100, 0.06]],
+  touche: [[880, 0.07]],
+  tic: [[1500, 0.08]],
   temps: [[330, 0.12], [330, 0.12], [262, 0.3]],
 };
-const VOLUME: Partial<Record<Bruit, number>> = { lie: 0.04, exposed: 0.04, clic: 0.035, touche: 0.05, tic: 0.04 };
+// Volumes d'avant 1.2.3 trop bas (0,035 à 0,09) : presque inaudibles sur un haut-parleur de téléphone.
+const VOLUME: Partial<Record<Bruit, number>> = { lie: 0.22, exposed: 0.22, clic: 0.3, touche: 0.35, tic: 0.3 };
 
 /**
  * Les appareils (Android surtout) n'autorisent le son qu'après un geste de l'utilisateur :
@@ -78,12 +99,12 @@ export function bruit(nom: Bruit, actif: boolean): void {
   for (const [f, d] of NOTES[nom]) {
     const o = a.createOscillator();
     const g = a.createGain();
-    o.type = nom === 'lie' || nom === 'exposed' ? 'square' : nom === 'clic' || nom === 'tic' ? 'sine' : 'triangle';
+    o.type = nom === 'lie' || nom === 'exposed' ? 'square' : 'triangle';
     o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(VOLUME[nom] ?? 0.09, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(VOLUME[nom] ?? 0.4, t + 0.005);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g).connect(a.destination);
+    o.connect(g).connect(sortie!);
     o.start(t);
     o.stop(t + d + 0.02);
     t += d * 0.9;
@@ -141,7 +162,7 @@ export function musique(actif: boolean, chaud = false): void {
   if (!a || timer) return;
   master = a.createGain();
   master.gain.value = 0.0001;
-  master.connect(a.destination);
-  master.gain.setTargetAtTime(0.9, a.currentTime, 0.5);
+  master.connect(sortie!);
+  master.gain.setTargetAtTime(0.45, a.currentTime, 0.5); // sous les sons et la voix
   boucle();
 }

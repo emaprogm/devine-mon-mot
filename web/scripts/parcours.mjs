@@ -79,7 +79,8 @@ await page.reload();
 await page.waitForSelector('.hero');
 check(await page.evaluate(() => document.documentElement.dataset.style + '/' + document.documentElement.dataset.theme) === 'pate/dark', 'style et thème gardés après redémarrage');
 await page.getByRole('button', { name: 'Réglages' }).click();
-check(await page.locator('text=Version 1.2.1').count() >= 1, 'numéro de version visible dans Réglages');
+const VERSION = /VERSION = '([^']+)'/.exec(fs.readFileSync(new globalThis.URL('../src/main.ts', import.meta.url), 'utf8'))[1];
+check(await page.locator(`text=Version ${VERSION}`).count() >= 1, 'numéro de version visible dans Réglages');
 await page.getByRole('button', { name: /Sauvegarde/ }).click();
 
 // Export

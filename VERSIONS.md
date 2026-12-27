@@ -74,3 +74,10 @@ Auto-évaluation du test (ce qui n'allait pas → ce qui a changé) :
 - Musique trop faible et trop grave pour un haut-parleur de téléphone (elle tournait, mais on ne l'entendait pas) → environ 4 fois plus forte, une octave plus haut, timbre plus riche. Le bouton « Essayer les sons » fait aussi entendre la musique quelques secondes.
 - Vérifié : `scripts/audio.mjs` (voix Android simulée dans le navigateur : « À toi de jouer » dit, musique qui joue sans toucher l'écran), 93 tests, parcours de 23 étapes.
 - Pas vérifié par moi : le son et la voix sur un vrai téléphone. Si la voix reste muette, vérifier dans les réglages Android que la « synthèse vocale » a une voix française installée.
+
+## 1.2.3 — 27/12/2026 — sons plus forts et réglage du volume
+- Retour du test réel : les sons « ting ting » et les clics sonnaient trop bas.
+- Cause : volumes très faibles (crête d'environ −29 dB pour un clic, calculée d'après le code de la 1.2.2) et sons très courts.
+- Sons du jeu et clics environ 4 à 8 fois plus forts et un peu plus longs, passés par un compresseur qui les rend forts sans grésiller. Crête mesurée dans le navigateur : environ −5 dB (0 dB = le maximum possible).
+- Nouveau réglage « Volume des sons et de la musique » : Doux, Normal, Fort (Fort par défaut). La musique reste un peu en dessous des sons. Le volume de la voix suit les boutons de volume du téléphone.
+- Vérifié : `scripts/audio.mjs` (niveau des clics et de la musique, voix simulée), 93 tests, parcours de 23 étapes. Pas vérifié : l'écoute sur un vrai téléphone.
